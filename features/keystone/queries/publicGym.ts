@@ -4,6 +4,7 @@ import { sanitizeGymLogoSvg } from "../utils/gymLogo";
 import { normalizeGymLogoColor, normalizeStorefrontHue } from "../lib/storefront-branding";
 import { publicCtaHref } from "../lib/gym-settings-content";
 import { publicQualificationNames } from "../mutations/trainerQualifications";
+import { ensureClassInstanceHorizon } from "../mutations/scheduling";
 
 const DEFAULT_INSTANCE_WINDOW_DAYS = 14;
 const MAX_INSTANCE_WINDOW_DAYS = 90;
@@ -536,6 +537,7 @@ export async function getPublicGymClassInstances(
   context: KeystoneContext
 ) {
   const organizationId = await publicOrganizationId(context);
+  await ensureClassInstanceHorizon(context, organizationId);
   const window = resolvePublicInstanceWindow(args.from, args.to);
   const skip = Number.isInteger(args.skip) && (args.skip as number) > 0 ? Math.min(args.skip as number, 5_000) : 0;
   // Every filter is applied before the page limit, so a later matching session is never

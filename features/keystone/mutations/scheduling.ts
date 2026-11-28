@@ -64,6 +64,41 @@ export async function generateUpcomingClassInstances(
     throw new Error("weeks must be an integer from 1 to 12");
   }
   const { organizationId } = await schedulingManager(context);
+  return generateClassInstancesForOrganization(context, organizationId, weeks);
+}
+
+const HORIZON_CHECK_MS = 10 * 60 * 1000;
+const HORIZON_MIN_DAYS = 21;
+const HORIZON_WEEKS = 4;
+const horizonCheckedAt = new Map<string, number>();
+
+/**
+ * Keeps a running weekly program bookable. When the last dated session of a club that has
+ * already generated sessions is less than three weeks ahead, the read that notices it extends
+ * the calendar to four weeks from the active templates, through the same controlled path as
+ * the staff button. A club that never generated sessions is left alone. Never throws: a
+ * template conflict leaves the calendar as it is and staff see it on the Scheduling page.
+ */
+export async function ensureClassInstanceHorizon(context: any, organizationId: string | null) {
+  if (!organizationId) return;
+  const checked = horizonCheckedAt.get(organizationId) ?? 0;
+  if (Date.now() - checked < HORIZON_CHECK_MS) return;
+  horizonCheckedAt.set(organizationId, Date.now());
+  try {
+    const latest = await context.prisma.classInstance.findFirst({
+      where: { organizationId, classSchedule: { isActive: true } },
+      orderBy: { date: "desc" },
+      select: { date: true },
+    });
+    if (!latest?.date) return;
+    if (new Date(latest.date).getTime() - Date.now() >= HORIZON_MIN_DAYS * 86_400_000) return;
+    await generateClassInstancesForOrganization(context, organizationId, HORIZON_WEEKS);
+  } catch (error) {
+    console.error("Class calendar could not be extended", error instanceof Error ? error.message : error);
+  }
+}
+
+export async function generateClassInstancesForOrganization(context: any, organizationId: string, weeks: number) {
   const prisma = guardKeystonePrismaResults(context.prisma as any);
   const sudo = context.sudo();
   const timeZone = await businessTimeZone(prisma, organizationId);
