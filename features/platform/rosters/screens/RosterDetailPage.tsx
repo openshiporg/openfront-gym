@@ -175,7 +175,11 @@ function GroupPager({ id, group, page, params }: { id: string; group: "cs" | "ws
 export async function RosterDetailPage({ id, searchParams = {} }: { id: string; searchParams?: Record<string, string | string[] | undefined> }) {
   // Same roles the roster query accepts; anyone else goes to no-access instead of a server error.
   const user = await requireDashboardRole((role) => Boolean(role.canManageAllRecords || role.isInstructor));
-  const session = await getRosterDetail(id, { confirmedSkip: pageNumber(searchParams.cs), waitlistSkip: pageNumber(searchParams.ws), otherSkip: pageNumber(searchParams.os) });
+  // A coach whose profile is missing or retired is refused by the roster query; that is "no access", not a server error.
+  const session = await getRosterDetail(id, { confirmedSkip: pageNumber(searchParams.cs), waitlistSkip: pageNumber(searchParams.ws), otherSkip: pageNumber(searchParams.os) }).catch((error) => {
+    if (user.role?.canManageAllRecords) throw error;
+    return null;
+  });
   if (!session) {
     if (user.role?.canManageAllRecords) notFound();
     redirect("/dashboard/no-access");
