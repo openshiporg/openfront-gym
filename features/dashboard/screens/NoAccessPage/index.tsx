@@ -1,11 +1,12 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Lock, LogOut, Store } from 'lucide-react';
+import { ArrowLeft, LayoutDashboard, Lock, LogOut } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { signOut } from '@/features/dashboard/actions/auth';
 
-export function NoAccessPage() {
+/** `staff` is false for a signed-in customer account, which has no dashboard to go back to. */
+export function NoAccessPage({ staff = true }: { staff?: boolean }) {
   const router = useRouter();
 
   return (
@@ -18,9 +19,11 @@ export function NoAccessPage() {
         </div>
 
         <div className="text-center gap-0 mt-4">
-          <h1 className="text-center text-lg font-semibold">Access Denied</h1>
-          <p className="mt-2 text-center mx-auto sm:max-w-[90%] text-sm text-muted-foreground">
-            You don't have permission to access this page. If you believe this is an error, please contact your administrator for assistance.
+          <h1 className="text-center text-lg font-semibold">{staff ? "This page isn't part of your role" : "Staff area"}</h1>
+          <p className="mt-2 text-center mx-auto sm:max-w-[90%] text-pretty text-sm text-muted-foreground">
+            {staff
+              ? "Your sign-in works, but your role doesn't include this page. The menu on your dashboard lists every page you can use. If you need this one, ask the club owner to change your role."
+              : "This area is for club staff. Your bookings, membership and receipts are in your member account."}
           </p>
         </div>
 
@@ -36,10 +39,10 @@ export function NoAccessPage() {
           <Button
             variant="default"
             className="flex-1"
-            onClick={() => router.push('/')}
+            onClick={() => router.push(staff ? '/dashboard' : '/account')}
           >
-            <Store className="size-3" />
-            Home
+            <LayoutDashboard className="size-3" />
+            {staff ? "My dashboard" : "My account"}
           </Button>
         </div>
         <form action={signOut} className="w-full mt-2">
