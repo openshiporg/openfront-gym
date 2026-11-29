@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { submitContactFormAction, type ContactFormState } from "@/features/storefront/lib/actions/contact";
 import { CONTACT_TOPICS } from "@/features/storefront/lib/contact-config";
@@ -31,8 +31,22 @@ export function ContactForm({
     ? <a className="sf-link" href={`tel:${phone.replace(/[^\d+]/g, "")}`}>Call {phone}</a>
     : supportEmail ? <a className="sf-link" href={`mailto:${supportEmail}`}>Email {supportEmail}</a> : undefined;
 
+  // The browser marks the first empty field; this adds a sentence saying what is missing.
+  const [missing, setMissing] = useState<string | null>(null);
+
   return (
-    <form action={action} className="sf-form">
+    <form
+      action={action}
+      className="sf-form"
+      onInvalidCapture={(event) => {
+        const field = event.target as HTMLInputElement;
+        const label = field.closest("label")?.firstChild?.textContent?.trim() || "every required field";
+        setMissing((current) => current ?? `Fill in ${label === "every required field" ? label : label.toLowerCase()} to send your message.`);
+      }}
+      onSubmit={() => setMissing(null)}
+      onInput={() => setMissing(null)}
+    >
+      {missing ? <Banner tone="bad">{missing}</Banner> : null}
       {state.status === "sent" ? (
         <Banner tone="ok" title={state.message}>Reference {state.reference}. {sentNote}</Banner>
       ) : null}
