@@ -1,3 +1,4 @@
+import { clubDateTimeText } from '../lib/class-scheduling';
 import { assertInstructorQualifications } from "./trainerQualifications";
 import { lockParticipationPolicy, assertParticipationAllowed } from "../lib/operational-policy";
 import { enqueueOperationalNotice } from "../lib/operational-notices";
@@ -118,7 +119,7 @@ export async function createAtomicTrainerAppointment(prisma: any, input: {
     await lockActiveOrganization(tx, actor.organizationId);
     const appointment = await tx.trainerAppointment.create({ data: { organizationId: actor.organizationId, memberId: member.id, instructorId: instructor.id, locationId: location.id, resourceId: resource?.id || null, trainingPackageId: pack.id, ...window, resourceStartsAt, resourceEndsAt, status: "confirmed", serviceName: pack.serviceName, priceAmount: Math.floor(pack.amount / pack.totalCredits), currencyCode: pack.currencyCode, memberNotes, idempotencyKey: key, requestHash: hashTrainerAppointmentRequest(request) } });
     await debitTrainingPackage(tx, pack, appointment.id, actor);
-    throwOnKeystonePrismaError(await enqueueOperationalNotice(tx, { organizationId: actor.organizationId, memberId: member.id, key: `training-booked:${appointment.id}`, kind: "training", message: `${pack.serviceName} is confirmed for ${window.startTime.toISOString()}. One credit was reserved from your training package. Cancel before the start to restore that credit.` }));
+    throwOnKeystonePrismaError(await enqueueOperationalNotice(tx, { organizationId: actor.organizationId, memberId: member.id, key: `training-booked:${appointment.id}`, kind: "training", message: `${pack.serviceName} is confirmed for ${await clubDateTimeText(tx, actor.organizationId, window.startTime)}. One credit was reserved from your training package. Cancel before the start to restore that credit.` }));
     return { appointment: appointmentProjection(appointment), reused: false };
   });
 }

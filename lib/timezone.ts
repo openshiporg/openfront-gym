@@ -188,3 +188,18 @@ export function futureLocalOccurrence(
     throw error;
   }
 }
+
+/** "Tuesday, December 1 at 9:00 AM PST": a moment as a person reads it, in the given zone. */
+export function formatMomentForPeople(date: Date, timeZone: string) {
+  const zone = normalizeTimeZone(timeZone);
+  const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: zone, ...options }).format(date);
+  return `${part({ weekday: "long", month: "long", day: "numeric" })} at ${part({ hour: "numeric", minute: "2-digit", timeZoneName: "short" })}`;
+}
+
+/** Text written before moments were formatted for people: every UTC stamp in it is rewritten in the given zone. */
+export function humanizeMomentsInText(text: string, timeZone: string) {
+  return text.replace(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z\b/g, (stamp) => {
+    const date = new Date(stamp);
+    return Number.isNaN(date.getTime()) ? stamp : formatMomentForPeople(date, timeZone);
+  });
+}

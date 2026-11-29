@@ -1,3 +1,5 @@
+import { formatMomentForPeople } from "../../../lib/timezone";
+import { businessTimeZone } from "./business-time-zone";
 import { assertInstructorQualifications } from "../mutations/trainerQualifications";
 import { assertNoMemberServiceConflict, fillReleasedSeats, lockTransactionKey } from "../mutations/classCapacity";
 import { lockParticipationPolicy } from "./operational-policy";
@@ -108,7 +110,14 @@ export async function saveControlledOccurrence(tx: any, organizationId: string, 
   const result = existing ? await tx.classInstance.update({ where: { id: existing.id }, data: persisted }) : await tx.classInstance.create({ data: persisted });
   // Seats added by a capacity or room change go to the existing waitlist first, in order.
   if (existing) await fillReleasedSeats(tx, result.id, organizationId);
+  // The member reads this text: the start is written in the club's own time, never as a UTC stamp.
+  const startsAtText = changed && bookings.length ? await clubDateTimeText(tx, organizationId, date) : "";
   if (changed) for (const booking of bookings) await enqueueOperationalNotice(tx, { organizationId, memberId: booking.memberId,
-    key: `booking:${booking.id}:reschedule:${persisted.changeHistory?.length}`, kind: "reschedule", message: `Your class details changed. The class starts ${date.toISOString()}. Please review your booking.` });
+    key: `booking:${booking.id}:reschedule:${persisted.changeHistory?.length}`, kind: "reschedule", message: `Your class details changed. ${schedule.name || "The class"} now starts ${startsAtText}. Please review your booking.` });
   return result;
+}
+
+/** "Tuesday, December 1 at 9:00 AM PST" in the club's time zone. */
+export async function clubDateTimeText(tx: any, organizationId: string, date: Date) {
+  return formatMomentForPeople(date, await businessTimeZone(tx, organizationId));
 }

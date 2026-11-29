@@ -1,3 +1,5 @@
+import { humanizeMomentsInText } from '../../../lib/timezone';
+import { businessTimeZone } from '../lib/business-time-zone';
 import { createHash, randomBytes } from 'node:crypto';
 import { operationKey } from '../lib/operational-notices';
 import { lockParticipationPolicy } from '../lib/operational-policy';
@@ -59,6 +61,8 @@ export async function operationsWorkspace(_root: unknown, args: OperationsWorksp
   const asOf = new Date();
   const credentialHistory = args.credentialScope === 'history';
   const search = String(args.memberQuery || '').trim().slice(0, 100);
+  // Notices written before start times were formatted for people still hold UTC stamps; staff read them in club time.
+  const noticeZone = await businessTimeZone(tx, organizationId);
   const [notices, cases, policies, credentials, members, locations, paymentEvents, resources] = await Promise.all([
     tx.operationalNotice.findMany({ where: { ...where, status: { not: 'resolved' }, NOT: SELF_SERVED_NOTICE }, skip: skips.notices, take: QUEUE_PAGE + 1, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], include: { member: { select: { id: true, name: true, email: true, phone: true } } } }),
     tx.operationsCase.findMany({ where: { ...where, status: { not: 'resolved' }, ...(args.caseAfterId ? { id: { gt: args.caseAfterId } } : {}) }, take: 101, orderBy: { id: 'asc' } }),
@@ -77,7 +81,7 @@ export async function operationsWorkspace(_root: unknown, args: OperationsWorksp
   const credentialState = (credential: any) => credential.revokedAt ? "revoked" : !credential.expiresAt || !Number.isFinite(new Date(credential.expiresAt).getTime()) || new Date(credential.expiresAt) <= asOf ? "expired" : "active";
   const trim = (rows: any[]) => rows.slice(0, QUEUE_PAGE);
   return {
-    notices: trim(notices), cases: cases.slice(0, 100), nextCaseAfterId: cases.length > 100 ? cases[99].id : null, policies,
+    notices: trim(notices).map((notice: any) => ({ ...notice, message: humanizeMomentsInText(String(notice.message || ''), noticeZone) })), cases: cases.slice(0, 100), nextCaseAfterId: cases.length > 100 ? cases[99].id : null, policies,
     credentials: trim(credentials).map((credential) => ({ ...credential, state: credentialState(credential) })), credentialsAsOf: asOf.toISOString(),
     credentialScope: credentialHistory ? 'history' : 'active',
     members: members.slice(0, 200), membersHasMore: members.length > 200, memberQuery: search,
