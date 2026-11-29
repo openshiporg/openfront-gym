@@ -6,13 +6,17 @@ import { ArrowUpRight } from 'lucide-react';
 import { submitOperations } from '@/features/platform/operations/actions';
 import { Banner } from '@/features/storefront/modules/common/ui';
 
-/** A record date in words ("Nov 22, 2026, 8:27 AM"); anything unreadable is shown as given. */
-function when(value: unknown) {
+/**
+ * A record date in words ("Nov 22, 2026, 8:27 AM") in the club's time zone, so the server and
+ * the member's phone render the same text; anything unreadable is shown as given.
+ */
+function recordDate(value: unknown, timeZone: string) {
   const date = new Date(String(value ?? ''))
-  return Number.isNaN(date.getTime()) ? String(value ?? '') : date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+  return Number.isNaN(date.getTime()) ? String(value ?? '') : date.toLocaleString('en-US', { timeZone, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
 
-export function ParticipationClient({ data }: { data: any }) {
+export function ParticipationClient({ data, timeZone }: { data: any; timeZone: string }) {
+  const when = (value: unknown) => recordDate(value, timeZone);
   const [message, setMessage] = useState(''); const [busy, setBusy] = useState(false); const router = useRouter();
   async function run(command: string, values: Record<string, unknown>) {
     setBusy(true);
