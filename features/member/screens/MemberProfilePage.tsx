@@ -180,16 +180,25 @@ export default function MemberProfilePage() {
               <div className="sf-stack" data-gap="sm" style={{ gap: 2 }}>
                 <div className="sf-titleline">
                   <h2 className="sf-h3">{profile.name}</h2>
-                  <span className="sf-state" data-tone={statusTone} style={{ textTransform: "capitalize" }}>{profile.status}</span>
+                  {/* "Active" here would read as an active membership: with no plan the pill says so instead. */}
+                  {profile.status !== "active" ? (
+                    <span className="sf-state" data-tone={statusTone}>Account {profile.status}</span>
+                  ) : profile.membershipTier ? (
+                    <span className="sf-state" data-tone="ok">Active member</span>
+                  ) : (
+                    <span className="sf-state">No membership</span>
+                  )}
                 </div>
                 {profile.membershipTier ? <p className="sf-meta">{profile.membershipTier.name}</p> : null}
               </div>
             </div>
             <dl className="sf-facts" data-plain>
-              <div><dt>Member since</dt><dd>{new Date(profile.joinDate).toLocaleDateString()}</dd></div>
-              <div><dt>Membership length</dt><dd className="sf-num">{profile.membershipLengthDays} days</dd></div>
+              <div><dt>{profile.membershipTier ? "Member since" : "Account opened"}</dt><dd>{new Date(profile.joinDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</dd></div>
+              {profile.membershipTier ? (
+                <div><dt>Membership length</dt><dd className="sf-num">{profile.membershipLengthDays} {profile.membershipLengthDays === 1 ? "day" : "days"}</dd></div>
+              ) : null}
               <div><dt>Attendance</dt><dd className="sf-num">{profile.attendanceRate}%</dd></div>
-              <div><dt>Last check-in</dt><dd>{profile.lastCheckIn ? new Date(profile.lastCheckIn).toLocaleDateString() : "Never"}</dd></div>
+              <div><dt>Last check-in</dt><dd>{profile.lastCheckIn ? new Date(profile.lastCheckIn).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Never"}</dd></div>
               <div><dt>Plan</dt><dd>{profile.membershipTier?.name || "No active membership"}</dd></div>
             </dl>
             {profile.membershipTier ? <div><Link href="/account/membership" className="sf-link" data-size="sm">Membership<ArrowUpRight aria-hidden="true" /></Link></div> : null}
