@@ -46,7 +46,9 @@ function membershipTone(status?: string | null): Tone {
 }
 
 export async function ReportsOverviewPage() {
-  await requireReportsViewer();
+  const viewer = await requireReportsViewer();
+  // Billing is the administrator's page; other report viewers see the figures without a link that would refuse them.
+  const canOpenBilling = Boolean(viewer.role?.canManageAllRecords);
   const data = await getReportsDashboardData();
   const money = (value: number) => formatMinorUnits(value, data.revenue.currencyCode);
   const pastDue = data.operator.pastDueMemberships;
@@ -78,11 +80,11 @@ export async function ReportsOverviewPage() {
           <Notice
             tone="danger"
             title={`${pastDue} membership${pastDue === 1 ? ' is' : 's are'} past due`}
-            action={
+            action={canOpenBilling ? (
               <Button asChild size="sm" variant="outline">
                 <Link href="/dashboard/platform/billing#recovery">Open recovery queue <ArrowUpRight aria-hidden /></Link>
               </Button>
-            }
+            ) : undefined}
           >
             Recurring billing needs follow-up. Contact these members from Billing before access issues escalate.
           </Notice>
@@ -232,11 +234,11 @@ export async function ReportsOverviewPage() {
                   icon={CreditCard}
                   title="Revenue context"
                   description="Operator-facing financial pulse; reconcile with provider statements."
-                  actions={
+                  actions={canOpenBilling ? (
                     <Button asChild variant="ghost" size="sm">
                       <Link href="/dashboard/platform/billing">Billing <ArrowUpRight aria-hidden /></Link>
                     </Button>
-                  }
+                  ) : undefined}
                 />
                 <PanelBody>
                   <KeyValueList

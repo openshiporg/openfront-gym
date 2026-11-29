@@ -226,14 +226,14 @@ export async function HomePage() {
         title="Failed payments"
         empty="No failed payments in the last 7 days."
         tone="danger"
-        href="/dashboard/platform/billing#recovery"
+        href={manager ? '/dashboard/platform/billing#recovery' : undefined}
         rows={day.failedPayments.map((p) => ({ key: p.id, name: p.name, detail: `${formatMinorUnits(p.amount, reports!.revenue.currencyCode)} · ${dayFmt.format(new Date(p.at))}` }))}
       />
       <DayList
         icon={CalendarX}
         title="Ending in 14 days"
         empty="No membership ends without renewing in the next 14 days."
-        href="/dashboard/platform/billing"
+        href={manager ? '/dashboard/platform/billing' : undefined}
         rows={day.endingSoon.map((m) => ({ key: m.id, name: m.name, detail: `${m.plan || 'Membership'} · ends ${dayFmt.format(new Date(m.endsAt))}` }))}
       />
     </div>
@@ -270,11 +270,11 @@ export async function HomePage() {
           <Notice
             tone="danger"
             title={`${pastDue} membership${pastDue === 1 ? ' is' : 's are'} past due`}
-            action={
+            action={manager ? (
               <Button asChild size="sm" variant="outline">
                 <Link href="/dashboard/platform/billing#recovery">Open Billing</Link>
               </Button>
-            }
+            ) : undefined}
           >
             A payment did not go through. Follow up before the member loses access.
           </Notice>
