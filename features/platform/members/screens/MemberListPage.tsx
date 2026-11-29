@@ -94,6 +94,7 @@ export default async function MemberListPage({
   const user = await requirePeopleManager();
   // Directory readers keep search and profiles; invite, suspend and close need people management.
   const canManagePeople = Boolean(user.role?.canManagePeople);
+  const canOpenRecordTable = Boolean(user.role?.canManageAllRecords || user.role?.canManageRoles);
   const resolvedSearchParams = await searchParams;
   const query = getParam(resolvedSearchParams.q).trim();
   const status = getParam(resolvedSearchParams.status);
@@ -192,7 +193,7 @@ export default async function MemberListPage({
       actions={
         <>
           {/* Every member field, filter, sort and column through the shared list workflow. */}
-          <Button asChild variant="outline"><Link href="/dashboard/members">All fields and filters</Link></Button>
+          {canOpenRecordTable ? <Button asChild variant="outline"><Link href="/dashboard/members">All fields and filters</Link></Button> : null}
           {canManagePeople ? <MemberInviteForm /> : null}
         </>
       }

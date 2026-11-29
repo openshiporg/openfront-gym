@@ -20,6 +20,8 @@ export type DashboardUser = {
     canManageRetail?: boolean;
     canManageAppointments?: boolean;
     canManagePrograms?: boolean;
+    canManageRoles?: boolean;
+    canManageCommunications?: boolean;
     isInstructor?: boolean;
   } | null;
 } | null;
@@ -47,6 +49,8 @@ export async function getDashboardUser(): Promise<DashboardUser> {
             canManageRetail
             canManageAppointments
             canManagePrograms
+            canManageRoles
+            canManageCommunications
             isInstructor
           }
         }
@@ -120,4 +124,22 @@ export async function requireSettingsManager() {
   }
 
   return user;
+}
+
+/** Raw data tables a staff page is built on, with the capability that page's menu entry needs. */
+const STAFF_RECORD_LISTS: Record<string, (role: NonNullable<NonNullable<DashboardUser>["role"]>) => boolean> = {
+  "contact-messages": (role) => Boolean(role.canManageCommunications),
+};
+
+/**
+ * The generic record tables and editors (/dashboard/<list>) are an administrator's tool, the same
+ * rule the sidebar uses to list them. Other staff work from the platform pages, so a typed URL
+ * sends them to no-access instead of a raw table of every user or a role editor.
+ */
+export async function requireRecordTableAccess(listPath: string) {
+  const user = await requireDashboardUser();
+  const role = user.role;
+  if (role?.canManageAllRecords || role?.canManageRoles) return user;
+  if (role && STAFF_RECORD_LISTS[listPath]?.(role)) return user;
+  redirect("/dashboard/no-access");
 }

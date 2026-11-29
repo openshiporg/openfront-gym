@@ -86,7 +86,7 @@ export function UserProfileClient({ user }: UserProfileClientProps) {
               <div
                 className="flex items-center gap-2 px-1 py-1.5 text-left text-sm cursor-pointer hover:bg-accent rounded-md"
                 onClick={() =>
-                  (window.location.href = `/dashboard/users/${user.id}`)
+                  (window.location.href = "/dashboard/platform/account")
                 }
               >
                 <Avatar className="h-8 w-8 rounded-lg">
