@@ -101,9 +101,22 @@ async function getRosterPresentation(context: any, organizationId: string) {
   return { gymTimezone: resolveGymTimeZone(gym?.timezone, organization?.timezone) };
 }
 
-/** A session's own place: the occurrence override, else its template's location; never another site. */
-function withEffectiveLocation(session: any) {
-  const location = session.location || session.classSchedule?.location || null;
+/** The club's only active site, when it has exactly one; a club with several has no default. */
+async function soleActiveLocation(context: any, organizationId: string) {
+  const rows = await context.sudo().query.Location.findMany({
+    where: { AND: [{ organization: { id: { equals: organizationId } } }, { isActive: { equals: true } }] },
+    take: 2,
+    query: "id name address",
+  });
+  return rows.length === 1 ? rows[0] : null;
+}
+
+/**
+ * A session's own place: the occurrence override, else its template's location. A club with one
+ * active site holds every unplaced session there; with several sites it is never guessed.
+ */
+function withEffectiveLocation(session: any, soleLocation: any = null) {
+  const location = session.location || session.classSchedule?.location || soleLocation || null;
   return { ...session, effectiveLocation: location ? { id: location.id, name: location.name, address: location.address || null } : null };
 }
 
@@ -168,7 +181,10 @@ export async function getRosterSessions(
 ) {
   const actor = rosterActor(context);
   await assertActiveInstructor(context, actor);
-  const presentation = await getRosterPresentation(context, actor.organizationId);
+  const [presentation, soleLocation] = await Promise.all([
+    getRosterPresentation(context, actor.organizationId),
+    soleActiveLocation(context, actor.organizationId),
+  ]);
   const timeZone = presentation.gymTimezone;
   const state = (ROSTER_STATES as readonly string[]).includes(args.state || "") ? args.state as (typeof ROSTER_STATES)[number] : "all";
   const sort = (ROSTER_SORTS as readonly string[]).includes(args.sort || "") ? args.sort as (typeof ROSTER_SORTS)[number] : "soonest";
@@ -258,7 +274,7 @@ export async function getRosterSessions(
     });
   }
   return {
-    sessions: sessions.map((session) => ({ ...withEffectiveLocation(session), ...presentation })),
+    sessions: sessions.map((session) => ({ ...withEffectiveLocation(session, soleLocation), ...presentation })),
     total,
     skip,
     pageSize: ROSTER_PAGE_SIZE,
@@ -353,7 +369,7 @@ export async function getRosterDetail(
   }
   const withAttendance = (rows: any[]) => rows.map((booking: any) => ({ ...booking, attendance: attendanceByBookingId.get(booking.id) ?? null }));
   return {
-    ...withEffectiveLocation(instance),
+    ...withEffectiveLocation(instance, await soleActiveLocation(context, actor.organizationId)),
     ...presentation,
     bookings: withAttendance(bookings),
     bookingPages: {
