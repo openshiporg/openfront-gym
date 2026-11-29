@@ -7,12 +7,17 @@ import { submitOperations } from '@/features/platform/operations/actions';
 import { Banner } from '@/features/storefront/modules/common/ui';
 
 /**
- * A record date in words ("Nov 22, 2026, 8:27 AM") in the club's time zone, so the server and
- * the member's phone render the same text; anything unreadable is shown as given.
+ * A record date in words ("Nov 22, 2026, 8:27 AM") in the club's time zone. The text is put
+ * together from the date parts: the server and Safari join a date and a time differently
+ * ("2026, 8:27" against "2026 at 8:27"), which made the page fail to hydrate. Anything
+ * unreadable is shown as given.
  */
 function recordDate(value: unknown, timeZone: string) {
   const date = new Date(String(value ?? ''))
-  return Number.isNaN(date.getTime()) ? String(value ?? '') : date.toLocaleString('en-US', { timeZone, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+  if (Number.isNaN(date.getTime())) return String(value ?? '')
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(date)
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((entry) => entry.type === type)?.value ?? ''
+  return `${part('month')} ${part('day')}, ${part('year')}, ${part('hour')}:${part('minute')} ${part('dayPeriod')}`
 }
 
 export function ParticipationClient({ data, timeZone }: { data: any; timeZone: string }) {
