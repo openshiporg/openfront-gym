@@ -154,6 +154,7 @@ export async function getAuthenticatedUser() {
       authenticatedItem {
         ... on User {
           id email name onboardingStatus
+          organization { name }
           role { canAccessDashboard canManageOnboarding canManageAllRecords isInstructor canManageRetail canManageCheckIns canManageFacilities canManagePeople canSeeOtherPeople canEditOtherPeople canViewReports canManageSettings canManageRoles }
         }
       }

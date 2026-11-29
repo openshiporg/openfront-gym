@@ -1,5 +1,6 @@
 // Server Component
 import { Logo } from "../../components/Logo";
+import { getClubName } from "../../lib/clubName";
 import { SignInForm } from "./SignInForm";
 import Link from "next/link";
 import { publicSignUpsAllowed } from "../../lib/authFlow";
@@ -10,6 +11,7 @@ type SignInPageProps = {
 
 export async function SignInPage({ searchParams }: SignInPageProps) {
   const resolvedSearchParams = await searchParams;
+  const clubName = await getClubName();
   const from =
     typeof resolvedSearchParams.from === "string"
       ? resolvedSearchParams.from
@@ -19,10 +21,10 @@ export async function SignInPage({ searchParams }: SignInPageProps) {
     <main className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
       <div className="w-full max-w-sm">
         <div className="flex items-center space-x-1.5">
-          <Logo aria-hidden="true" />
+          <Logo clubName={clubName} />
         </div>
         <h1 className="mt-6 text-lg font-semibold text-foreground dark:text-foreground">
-          Sign in to your account
+          Staff sign in
         </h1>
         {publicSignUpsAllowed() && (
           <p className="mt-2 text-sm text-muted-foreground dark:text-muted-foreground">

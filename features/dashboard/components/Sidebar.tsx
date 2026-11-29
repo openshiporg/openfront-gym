@@ -66,6 +66,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ adminMeta, user, onOpenDialog }: SidebarProps) {
+  const clubName = (user as { organization?: { name?: string | null } | null } | null | undefined)?.organization?.name
   const { isMobile, setOpenMobile } = useSidebar()
   const pathname = usePathname()
   const { basePath } = useDashboard()
@@ -127,7 +128,7 @@ export function Sidebar({ adminMeta, user, onOpenDialog }: SidebarProps) {
       <SidebarHeader>
         <SidebarMenuButton asChild>
           <div className="group-has-[[data-collapsible=icon]]/sidebar-wrapper:hidden p-1.5">
-            <Logo variant="sidebar" />
+            <Logo variant="sidebar" clubName={clubName} />
           </div>
         </SidebarMenuButton>
         <SidebarMenuButton asChild>

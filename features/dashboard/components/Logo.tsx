@@ -15,6 +15,8 @@ interface LogoProps {
   textClassName?: string;
   iconClassName?: string;
   variant?: "default" | "sidebar";
+  /** The club's own name, shown beside the product mark so staff see whose workspace this is. */
+  clubName?: string | null;
 }
 
 export const Logo = ({
@@ -22,8 +24,26 @@ export const Logo = ({
   textClassName,
   iconClassName,
   variant = "default",
+  clubName,
 }: LogoProps) => {
   const isSidebar = variant === "sidebar";
+  const club = clubName?.trim();
+
+  if (club) {
+    return (
+      <div className={cn(className, "flex min-w-0 items-center text-left", isSidebar ? "gap-2" : "gap-3")}>
+        <LogoIcon className={cn("shrink-0", isSidebar ? "size-5" : "size-8", iconClassName)} color={LOGO_COLOR} suffix="-club" />
+        <div className="flex min-w-0 flex-col justify-center">
+          <span className={cn(textClassName, "truncate font-semibold text-foreground", isSidebar ? "text-sm leading-tight" : "text-lg leading-tight")}>
+            {club}
+          </span>
+          <span className={cn("truncate text-muted-foreground", isSidebar ? "text-[11px] leading-tight" : "text-xs")}>
+            Staff · Openfront Gym
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
