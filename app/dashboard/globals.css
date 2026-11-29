@@ -193,3 +193,9 @@ h3.tiptap-heading + h2.tiptap-heading {
 		font-size: 16px;
 	}
 }
+
+/* Phones: menu rows in the slide-out sidebar are a full 44px tap target. */
+[data-mobile="true"] [data-sidebar="menu-button"],
+[data-mobile="true"] [data-sidebar="menu-sub-button"] {
+	min-height: 44px;
+}
