@@ -111,7 +111,7 @@ export async function HomePage() {
   const canCheckIn = manager || Boolean(role?.canManageCheckIns || role?.canManageFacilities)
   const now = new Date()
 
-  const [reportsResponse, scheduleResponse] = await Promise.all([
+  const [reportsResponse, scheduleResponse, settingsResponse] = await Promise.all([
     canSeeReports
       ? gymGraphql<{ reportsDashboard: ReportsDashboardData }>(`query HomeReports { reportsDashboard }`)
       : null,
@@ -125,11 +125,15 @@ export async function HomePage() {
           },
         )
       : null,
+    // The club's own time zone, readable by every staff role: "today" is the club's day for the
+    // front desk too, not the server's.
+    gymGraphql<{ gymSettingsItems: Array<{ timezone: string | null }> }>(`query HomeClubZone { gymSettingsItems(take: 1) { timezone } }`),
   ])
 
   const reports = reportsResponse?.success ? reportsResponse.data.reportsDashboard : null
   const schedule = scheduleResponse?.success ? scheduleResponse.data.schedulingWorkspace : null
-  const timeZone = safeZone(schedule?.timeZone || reports?.timeZone)
+  const clubZone = settingsResponse.success ? settingsResponse.data.gymSettingsItems[0]?.timezone : null
+  const timeZone = safeZone(clubZone || schedule?.timeZone || reports?.timeZone)
   const today = dayKey(now, timeZone)
   const sessions = (schedule?.events ?? [])
     .filter((event) => dayKey(new Date(event.start), timeZone) === today)
