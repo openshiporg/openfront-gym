@@ -219,7 +219,7 @@ export async function HomePage() {
         title="New this week"
         empty="No one joined in the last 7 days."
         href={manager ? '/dashboard/platform/members' : undefined}
-        rows={day.newMembers.map((m) => ({ key: m.id, name: m.name, detail: [m.plan || 'No plan yet', dayFmt.format(new Date(m.joinedAt))].join(' · '), href: manager ? `/dashboard/members/${m.id}` : undefined }))}
+        rows={day.newMembers.map((m) => ({ key: m.id, name: m.name, detail: [m.plan || 'No plan yet', dayFmt.format(new Date(m.joinedAt))].join(' · '), href: manager ? `/dashboard/platform/members/${m.id}` : undefined }))}
       />
       <DayList
         icon={CreditCard}

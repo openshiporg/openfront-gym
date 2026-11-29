@@ -7,6 +7,7 @@ import { changeMemberPassword } from "../lib/password-proof";
 import { confirmEmailChange, requestEmailChange } from "./accountIdentity";
 import { getSchedulingWorkspace } from "../queries/scheduling";
 import { getInstructorAccount, getRosterDetail, getRosterSessions } from "../queries/rosters";
+import { getStaffMemberDetail } from "../queries/memberDetail";
 import { getFrontDeskWorkspace } from "../queries/checkIn";
 import { getReportsDashboard } from "../queries/reports";
 import {
@@ -111,6 +112,7 @@ export function extendGraphqlSchema(baseSchema: GraphQLSchema) {
         instructorAccount: JSON
         rosterSessions(q: String, state: String, from: String, to: String, sort: String, skip: Int): JSON!
         rosterDetail(classInstanceId: ID!, confirmedSkip: Int, waitlistSkip: Int, otherSkip: Int): JSON
+        staffMemberDetail(memberId: ID!): JSON
         frontDeskWorkspace(query: String, visitQuery: String, visitLocationId: ID, visitOrder: String, visitSkip: Int): JSON!
         reportsDashboard: JSON!
         kioskSearchMembers(query: String!, organizationId: ID!, credential: String!): [KioskSearchMember!]!
@@ -582,6 +584,7 @@ export function extendGraphqlSchema(baseSchema: GraphQLSchema) {
         instructorAccount: getInstructorAccount,
         rosterSessions: getRosterSessions,
         rosterDetail: getRosterDetail,
+        staffMemberDetail: getStaffMemberDetail,
         frontDeskWorkspace: getFrontDeskWorkspace,
         reportsDashboard: getReportsDashboard,
         kioskSearchMembers,

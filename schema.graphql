@@ -7381,6 +7381,7 @@ type Query {
   instructorAccount: JSON
   rosterSessions(q: String, state: String, from: String, to: String, sort: String, skip: Int): JSON!
   rosterDetail(classInstanceId: ID!, confirmedSkip: Int, waitlistSkip: Int, otherSkip: Int): JSON
+  staffMemberDetail(memberId: ID!): JSON
   frontDeskWorkspace(query: String, visitQuery: String, visitLocationId: ID, visitOrder: String, visitSkip: Int): JSON!
   reportsDashboard: JSON!
   kioskSearchMembers(query: String!, organizationId: ID!, credential: String!): [KioskSearchMember!]!

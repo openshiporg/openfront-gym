@@ -262,7 +262,7 @@ export default async function MemberListPage({
             <>
               <MemberListPageClient
                 members={members}
-                viewProfileBasePath="/dashboard/members"
+                viewProfileBasePath="/dashboard/platform/members"
                 suspendMember={suspendMember}
                 canManagePeople={canManagePeople}
                 hasFilters={hasFilters}
