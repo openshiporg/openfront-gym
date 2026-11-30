@@ -98,7 +98,7 @@ export const Instructor = list({
     // instructor-role accounts; the generic create form's account picker is not offered.
     hideCreate: true,
     listView: {
-      initialColumns: ["user", "specialtiesLabel", "isActive"],
+      initialColumns: ["displayName", "specialtiesLabel", "isActive"],
     },
     // A scalar label: the shared dashboard core selects labels as scalars (`label: <field>`).
     labelField: "displayName",
