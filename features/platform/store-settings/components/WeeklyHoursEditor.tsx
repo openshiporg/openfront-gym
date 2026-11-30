@@ -57,6 +57,7 @@ interface WeeklyHoursEditorProps {
 export function WeeklyHoursEditor({
   days,
   hours,
+  timezone,
   error,
   onSetDayEnabled,
   onSetAllDay,
@@ -66,8 +67,8 @@ export function WeeklyHoursEditor({
   onCopyDayToAll,
 }: WeeklyHoursEditorProps) {
   const [confirmCopyDay, setConfirmCopyDay] = useState<DayKey | null>(null)
-  const jsDay = new Date().getDay()
-  const todayKey = days[jsDay === 0 ? 6 : jsDay - 1].key
+  // "Today" is the club's day, so the server render and the browser agree wherever staff are.
+  const todayKey = clubWeekday(timezone, days)
 
   return (
     <div>
@@ -178,4 +179,14 @@ export function WeeklyHoursEditor({
       ) : null}
     </div>
   )
+}
+
+function clubWeekday(timezone: string, days: Array<{ key: DayKey }>): DayKey {
+  let name = ''
+  try {
+    name = new Intl.DateTimeFormat('en-US', { timeZone: timezone || 'UTC', weekday: 'long' }).format(new Date()).toLowerCase()
+  } catch {
+    name = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' }).format(new Date()).toLowerCase()
+  }
+  return (days.find((day) => day.key === name) ?? days[0]).key
 }
