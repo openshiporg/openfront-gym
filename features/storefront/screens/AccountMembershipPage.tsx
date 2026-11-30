@@ -22,11 +22,17 @@ import { ArrowLink, Banner, EmptyState } from "@/features/storefront/modules/com
 import { membershipTone, statusLabel } from "@/features/storefront/modules/account/templates/account-layout";
 import { formatCreditsLeft, isUnlimitedCredits } from "@/lib/class-credits";
 
-function formatDate(value?: string | null, options?: Intl.DateTimeFormatOptions) {
+// Dates are read in the club's time zone, the same as the account overview, so both pages name the same day.
+function formatDate(value: string | null | undefined, timeZone: string, options?: Intl.DateTimeFormatOptions) {
   if (!value) return "–";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "–";
-  return date.toLocaleDateString("en-US", options ?? { month: "short", day: "numeric", year: "numeric" });
+  const format = options ?? { month: "short" as const, day: "numeric" as const, year: "numeric" as const };
+  try {
+    return date.toLocaleDateString("en-US", { ...format, timeZone });
+  } catch {
+    return date.toLocaleDateString("en-US", { ...format, timeZone: "UTC" });
+  }
 }
 
 const MEMBERSHIP_CONTACT = contactPath("membership", "/account/membership");
@@ -100,11 +106,11 @@ export default async function AccountMembershipPage({
             </p>
             <dl className="sf-facts" data-plain>
               <div><dt>Classes</dt><dd className="sf-num">{refreshed.error ? "Unavailable" : formatCreditsLeft(membership.classCreditsRemaining ?? 0, isUnlimitedCredits(allowance) ? allowance : null)}</dd></div>
-              <div><dt>Member since</dt><dd>{formatDate(membership.startDate, { month: "short", year: "numeric" })}</dd></div>
+              <div><dt>Member since</dt><dd>{formatDate(membership.startDate, timeZone, { month: "short", year: "numeric" })}</dd></div>
               {membership.status === "cancelled" ? null : (
-                <div><dt>{membership.autoRenew ? "Next billing" : "Access through"}</dt><dd>{formatDate(membership.nextBillingDate)}</dd></div>
+                <div><dt>{membership.autoRenew ? "Next billing" : "Access through"}</dt><dd>{formatDate(membership.nextBillingDate, timeZone)}</dd></div>
               )}
-              {membership.cancelledAt ? <div><dt>Cancelled</dt><dd>{formatDate(membership.cancelledAt)}</dd></div> : null}
+              {membership.cancelledAt ? <div><dt>Cancelled</dt><dd>{formatDate(membership.cancelledAt, timeZone)}</dd></div> : null}
               {membership.creditPeriodStart && membership.creditPeriodEnd && !refreshed.error ? (
                 <div><dt>Classes for</dt><dd>{creditDate(membership.creditPeriodStart)} – {creditDate(membership.creditPeriodEnd)}</dd></div>
               ) : null}
@@ -139,8 +145,8 @@ export default async function AccountMembershipPage({
               {membership.status === "frozen" ? (
                 <>
                   <dl className="sf-facts" data-plain>
-                    <div><dt>From</dt><dd>{formatDate(membership.freezeStartDate)}</dd></div>
-                    <div><dt>Until</dt><dd>{formatDate(membership.freezeEndDate)}</dd></div>
+                    <div><dt>From</dt><dd>{formatDate(membership.freezeStartDate, timeZone)}</dd></div>
+                    <div><dt>Until</dt><dd>{formatDate(membership.freezeEndDate, timeZone)}</dd></div>
                   </dl>
                   <form action={resumeMembershipAction}>
                     <input type="hidden" name="operationKey" value={keyFor("resume")} />
@@ -169,7 +175,7 @@ export default async function AccountMembershipPage({
             <section className="sf-card" aria-labelledby="end-renewal">
               <div className="sf-titleline">
                 <h2 id="end-renewal" className="sf-h3">Renewal</h2>
-                <span className="sf-state" data-tone={membership.status === "cancelled" ? "neutral" : "low"}>{membership.status === "cancelled" ? "Ended" : `Ends ${formatDate(membership.nextBillingDate)}`}</span>
+                <span className="sf-state" data-tone={membership.status === "cancelled" ? "neutral" : "low"}>{membership.status === "cancelled" ? "Ended" : `Ends ${formatDate(membership.nextBillingDate, timeZone)}`}</span>
               </div>
               {membership.status !== "cancelled" ? (
                 hasStripeCustomer ? (

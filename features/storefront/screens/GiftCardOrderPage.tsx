@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { CheckCircle2, Clock3, Receipt } from "lucide-react";
 import { confirmGiftCardOrder } from "@/features/storefront/lib/actions/gift-cards";
+import { getStorefrontConfig } from "@/features/storefront/lib/data/gym-settings";
 
 const usd = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 
 /** Stripe returns here; the order is read back from Stripe before the code is shown. */
 export async function GiftCardOrderPage({ params }: { params: { ref?: string; token?: string; result?: string } }) {
   const { order, error } = params.ref && params.token ? await confirmGiftCardOrder(params.ref, params.token) : { order: null, error: "We couldn’t find that gift card order." };
+  const timeZone = order?.expiresAt ? (await getStorefrontConfig().catch(() => null))?.timezone || "UTC" : "UTC";
   const cancelled = order && !order.code && (order.status === "cancelled" || params.result === "cancelled");
   return (
     <div className="sf-wrap">
@@ -19,7 +21,7 @@ export async function GiftCardOrderPage({ params }: { params: { ref?: string; to
             <dl className="sf-facts" style={{ width: "100%" }}>
               <div><dt>Code</dt><dd className="sf-num" style={{ letterSpacing: "0.08em" }}>{order.code}</dd></div>
               <div><dt>Value</dt><dd>{usd(order.amount)}</dd></div>
-              {order.expiresAt ? <div><dt>Valid until</dt><dd>{new Date(order.expiresAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</dd></div> : null}
+              {order.expiresAt ? <div><dt>Valid until</dt><dd>{new Date(order.expiresAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone })}</dd></div> : null}
             </dl>
             <p className="sf-hint">Show the code at the front desk to pay for classes, passes or shop items.</p>
             <div className="sf-actions">
