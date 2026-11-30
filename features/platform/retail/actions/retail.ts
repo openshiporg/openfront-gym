@@ -4,6 +4,24 @@ import { revalidatePath } from "next/cache";
 import { gymGraphql as keystoneClient } from "@/features/platform/lib/gym-graphql";
 import { staffActionError } from "@/features/platform/lib/action-error";
 import { openStaffIntent, settleStaffIntent } from "@/features/platform/lib/staff-intent";
+import { exactLocalTimeToUtc, resolveGymTimeZone } from "@/lib/timezone";
+
+/** The club's time zone from Store Settings; Retail shows and reads times in it. */
+export async function loadClubTimeZone() {
+  const result = await keystoneClient<{ gymSettingsItems: { timezone?: string | null }[] }>(
+    `query RetailClubZone { gymSettingsItems(take: 1, orderBy: [{ createdAt: asc }]) { timezone } }`,
+    {},
+  );
+  return resolveGymTimeZone(result.success ? result.data.gymSettingsItems?.[0]?.timezone : null);
+}
+
+/** A datetime-local value ("2026-11-29T19:00") read as the club's wall-clock time. */
+function clubLocalToIso(value: string, timeZone: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
+  if (!match) throw new Error("Choose a valid date and time");
+  const [, year, month, day, hour, minute, second] = match.map(Number);
+  return exactLocalTimeToUtc({ year, month, day, hour, minute, second: second || 0 }, timeZone).toISOString();
+}
 
 export async function loadRetailWorkspace(options: { skip?: number; cardSkip?: number; itemSkip?: number; itemSite?: string } = {}) {
   const bound = (value?: number) => Number.isSafeInteger(value) ? Math.min(Math.max(0, value as number), 100_000) : 0;
@@ -59,7 +77,8 @@ export async function retailAction(submitted: FormData): Promise<void> {
       if (form.get("settled") !== "yes") throw new Error("Confirm the refund was handed back or settled externally");
       name = "returnRetail"; data = { ...base, saleId: text("saleId"), lines, reason: text("reason"), settledRefundAmount: number("settledRefundAmount"), refundReference: text("refundReference") };
     } else if (operation === "close") {
-      name = "closeRetail"; data = { ...base, periodStart: `${text("periodStart")}Z`, periodEnd: `${text("periodEnd")}Z`, openingAmount: number("openingAmount"), countedAmount: number("countedAmount"), reason: text("reason") };
+      const zone = await loadClubTimeZone();
+      name = "closeRetail"; data = { ...base, periodStart: clubLocalToIso(text("periodStart"), zone), periodEnd: clubLocalToIso(text("periodEnd"), zone), openingAmount: number("openingAmount"), countedAmount: number("countedAmount"), reason: text("reason") };
     } else throw new Error("Unknown retail operation");
     // The selected operation comes from the closed server-side map above.
     const result = await keystoneClient<Record<string, any>>(`mutation RetailAction($data: JSON!) { ${name}(data: $data) }`, { data });

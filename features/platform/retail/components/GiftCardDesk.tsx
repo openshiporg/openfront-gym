@@ -8,7 +8,7 @@ const money = (value: number) => new Intl.NumberFormat("en-US", { style: "curren
 const STATUS: Record<string, string> = { active: "Active", redeemed: "Used up", voided: "Refunded" };
 
 /** Front desk: check a code, take an amount from it as payment, or refund an unused card. */
-export function GiftCardDesk() {
+export function GiftCardDesk({ timeZone }: { timeZone: string }) {
   const [code, setCode] = useState("");
   const [card, setCard] = useState<any>(null);
   const [amount, setAmount] = useState("");
@@ -59,7 +59,7 @@ export function GiftCardDesk() {
             <div><dt className="text-xs text-muted-foreground">Code</dt><dd className="font-mono">{card.code}</dd></div>
             <div><dt className="text-xs text-muted-foreground">Balance</dt><dd className="font-semibold tabular-nums">{money(card.balance)} of {money(card.initialValue)}</dd></div>
             <div><dt className="text-xs text-muted-foreground">Status</dt><dd>{STATUS[card.status] || card.status}</dd></div>
-            <div><dt className="text-xs text-muted-foreground">Valid until</dt><dd>{card.expiresAt ? new Date(card.expiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "No expiry"}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Valid until</dt><dd>{card.expiresAt ? new Date(card.expiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone }) : "No expiry"}</dd></div>
           </dl>
           {card.status === "active" ? (
             <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-end">
@@ -72,7 +72,7 @@ export function GiftCardDesk() {
             <ul className="grid gap-1 text-xs text-muted-foreground">
               {card.ledger.slice().reverse().map((row: any, index: number) => (
                 <li key={index} className="flex justify-between gap-3 tabular-nums">
-                  <span>{new Date(row.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · {row.type === "issue" ? "Bought online" : row.type === "void" ? "Refunded" : row.note || "Redeemed"}</span>
+                  <span>{new Date(row.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone })} · {row.type === "issue" ? "Bought online" : row.type === "void" ? "Refunded" : row.note || "Redeemed"}</span>
                   <span>{row.type === "issue" ? "+" : "−"}{money(row.amount)} · {money(row.balance)} left</span>
                 </li>
               ))}

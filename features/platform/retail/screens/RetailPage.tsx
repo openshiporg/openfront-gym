@@ -25,7 +25,8 @@ import {
   Tr,
   humanize,
 } from "@/features/platform/components/platform-ui";
-import { loadRetailWorkspace, loadSaleItemsAction, quoteRetailSaleAction, retailAction } from "../actions/retail";
+import { loadClubTimeZone, loadRetailWorkspace, loadSaleItemsAction, quoteRetailSaleAction, retailAction } from "../actions/retail";
+import { timeZoneLabel } from "@/lib/time-zone-label";
 import { CounterSaleForm } from "../components/CounterSaleForm";
 import { GiftCardDesk } from "../components/GiftCardDesk";
 import { loadGiftCards } from "../actions/gift-cards";
@@ -80,10 +81,11 @@ function SiteSelect({ locations, includeInactive = false, value = "" }: { locati
   );
 }
 
-function utcStamp(value: string) {
+/** A moment as staff read it: the club's time, with the zone named ("Nov 29, 2026, 7:26 PM PST"). */
+function clubStamp(value: string, timeZone: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return `${new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }).format(date)} UTC`;
+  return new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(date);
 }
 
 export default async function RetailPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -96,6 +98,9 @@ export default async function RetailPage({ searchParams }: { searchParams: Promi
     loadPendingIntents("retail"),
     loadGiftCards(Number(firstParam(raw.giftSkip) || 0)),
   ]);
+  const timeZone = await loadClubTimeZone();
+  const zoneName = timeZoneLabel(timeZone);
+  const utcStamp = (value: string) => clubStamp(value, timeZone);
   const kept = (operation: string, field: string, scope = "") => retryValue(retry, operation, field, scope);
   const otherPending = pendingIntents.filter((row) => row.id !== retry?.intentId);
   const returnedCheckout = /^cs_[A-Za-z0-9_]{1,250}$/.test(params.cardCheckout || "") ? params.cardCheckout : undefined;
@@ -172,7 +177,7 @@ export default async function RetailPage({ searchParams }: { searchParams: Promi
             description="Sold online at /gift-cards and issued once Stripe confirms payment. Check a code, take payment from it, or refund an unused card to the buyer."
           />
           <PanelBody>
-            <GiftCardDesk />
+            <GiftCardDesk timeZone={timeZone} />
           </PanelBody>
           {gifts.error ? <PanelBody><Notice tone="danger">{gifts.error}</Notice></PanelBody> : gifts.cards.length ? (
             <DataTable label="Gift cards sold" minWidth="40rem">
@@ -195,7 +200,7 @@ export default async function RetailPage({ searchParams }: { searchParams: Promi
           ) : null}
         </Panel>
 
-        <CardPaymentsPanel rows={data.cardPayments || []} surface="retail" timeZone="UTC" returnedCheckout={returnedCheckout} closedCheckout={Boolean(params.cardAttempt)}
+        <CardPaymentsPanel rows={data.cardPayments || []} surface="retail" timeZone={timeZone} returnedCheckout={returnedCheckout} closedCheckout={Boolean(params.cardAttempt)}
           olderHref={data.cardPaymentsHasMore ? `${RETAIL_PATH}?cardSkip=${data.cardSkip + 50}#card-payments` : null}
           newerHref={data.cardSkip > 0 ? `${RETAIL_PATH}?cardSkip=${Math.max(0, data.cardSkip - 50)}#card-payments` : null} />
 
@@ -381,8 +386,8 @@ export default async function RetailPage({ searchParams }: { searchParams: Promi
             <RetailForm operation="close" retry={retry} submitLabel="Close drawer">
               <div className="grid gap-4 sm:grid-cols-3">
                 <SiteSelect locations={data.locations} includeInactive value={kept("close", "locationId")} />
-                <FormField label="Period start (UTC, inclusive)"><FieldInput name="periodStart" type="datetime-local" required defaultValue={kept("close", "periodStart")} /></FormField>
-                <FormField label="Period end (UTC, exclusive)"><FieldInput name="periodEnd" type="datetime-local" required defaultValue={kept("close", "periodEnd")} /></FormField>
+                <FormField label={`Period start (${zoneName}, inclusive)`}><FieldInput name="periodStart" type="datetime-local" required defaultValue={kept("close", "periodStart")} /></FormField>
+                <FormField label={`Period end (${zoneName}, exclusive)`}><FieldInput name="periodEnd" type="datetime-local" required defaultValue={kept("close", "periodEnd")} /></FormField>
                 <FormField label="Opening cash (USD cents)"><FieldInput name="openingAmount" type="number" defaultValue={kept("close", "openingAmount") ?? 0} required className="tabular-nums" /></FormField>
                 <FormField label="Cash counted (USD cents)"><FieldInput name="countedAmount" type="number" required className="tabular-nums" defaultValue={kept("close", "countedAmount")} /></FormField>
                 <FormField label="Variance reason and follow-up" optional><FieldInput name="reason" /></FormField>
@@ -392,7 +397,7 @@ export default async function RetailPage({ searchParams }: { searchParams: Promi
           {data.closes.length ? (
             <DataTable label="Drawer closes" minWidth="40rem" className="border-t">
               <thead>
-                <tr><Th>Period (UTC)</Th><Th align="right">Expected</Th><Th align="right">Counted</Th><Th align="right">Variance</Th><Th>Reason</Th></tr>
+                <tr><Th>Period</Th><Th align="right">Expected</Th><Th align="right">Counted</Th><Th align="right">Variance</Th><Th>Reason</Th></tr>
               </thead>
               <tbody>
                 {data.closes.map((row: any) => (
