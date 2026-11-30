@@ -200,6 +200,10 @@ export async function upsertGymSettings(
     if (!existing[0] && !normalized.name) {
       throw new Error("Initial gym settings require a business name");
     }
+    // The club's name lives on Store Settings; the organization record carries the same name so the
+    // staff dashboard and Stripe checkout lines read the club, not the seeded "Gym Organization".
+    const clubName = typeof normalized.name === "string" ? normalized.name.trim() : "";
+    if (clubName) await tx.organization.update({ where: { id: actor.organizationId }, data: { name: clubName } });
     return existing[0]
       ? transactionContext.sudo().db.GymSettings.updateOne({ where: { id: existing[0].id }, data: normalized })
       : transactionContext.sudo().db.GymSettings.createOne({ data: { ...normalized, organization: { connect: { id: actor.organizationId } } } });
