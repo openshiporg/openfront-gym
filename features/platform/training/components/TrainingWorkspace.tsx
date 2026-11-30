@@ -432,7 +432,7 @@ export function TrainingWorkspace({ data, member = false, error, success, retry,
             </div>
             {(lead.history || []).length ? <Disclosure summary={`History (${lead.history.length})`}>
               <ol className="space-y-1.5 text-xs">
-                {lead.history.map((entry: any, index: number) => <li key={index}><span className="font-medium">{humanize(entry.to)}</span> <span className="text-muted-foreground">· {entry.at}</span>{entry.note ? <span className="block text-muted-foreground">{entry.note}</span> : null}</li>)}
+                {lead.history.map((entry: any, index: number) => <li key={index}><span className="font-medium">{humanize(entry.to)}</span> <span className="text-muted-foreground">· {entry.at ? date(entry.at) : ""}</span>{entry.note ? <span className="block text-muted-foreground">{entry.note}</span> : null}</li>)}
               </ol>
             </Disclosure> : null}
           </li>)}
