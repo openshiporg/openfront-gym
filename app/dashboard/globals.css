@@ -199,3 +199,11 @@ h3.tiptap-heading + h2.tiptap-heading {
 [data-mobile="true"] [data-sidebar="menu-sub-button"] {
 	min-height: 44px;
 }
+
+/* Phones: the sidebar toggle in the page header is a 40px tap target. */
+@media (max-width: 767px) {
+	[data-sidebar="trigger"] {
+		width: 40px;
+		height: 40px;
+	}
+}

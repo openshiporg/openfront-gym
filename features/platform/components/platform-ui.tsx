@@ -417,7 +417,7 @@ export function SectionNav({
           <li key={item.id}>
             <a
               href={`#${item.id}`}
-              className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex h-10 md:h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {item.label}
               {typeof item.count === "number" ? <CountBadge value={item.count} tone={item.tone} /> : null}
@@ -448,7 +448,7 @@ export function SegmentedLinks({
               href={item.href}
               aria-current={item.active ? "page" : undefined}
               className={cn(
-                "inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-10 md:h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 item.active
                   ? "bg-background text-foreground shadow-xs ring-1 ring-border"
                   : "text-muted-foreground hover:text-foreground",
@@ -584,7 +584,7 @@ export function CheckField({
   return (
     <label
       className={cn(
-        "flex cursor-pointer items-start gap-2.5 text-xs leading-5",
+        "flex min-h-11 cursor-pointer items-start gap-2.5 text-xs leading-5 md:min-h-0",
         confirm
           ? "rounded-md border border-dashed bg-muted/30 px-3 py-2.5 text-muted-foreground"
           : "text-foreground",
