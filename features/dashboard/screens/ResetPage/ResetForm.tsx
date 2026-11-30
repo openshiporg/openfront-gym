@@ -41,7 +41,7 @@ function SubmitButton({ mode }: { mode: "reset" | "request" }) {
   return (
     <Button
       type="submit"
-      className="w-full py-2 font-medium"
+      className="h-11 w-full py-2 font-medium md:h-9"
       disabled={pending}
     >
       {pending ? (
@@ -116,14 +116,15 @@ export function ResetForm({ mode, token }: ResetFormProps) {
                 name="password"
                 autoComplete="new-password"
                 placeholder="••••••••"
-                className="pr-10 bg-muted/40"
+                className="pr-12 bg-muted/40"
 
                 required
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-500"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-gray-400 hover:text-gray-500"
               >
                 {showPassword ? (
                   <EyeOff className="h-4 w-4" aria-hidden="true" />
