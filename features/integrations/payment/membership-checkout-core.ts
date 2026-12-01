@@ -11,6 +11,9 @@ import { lockActiveOrganization } from "../../keystone/lib/current-actor";
 const PROVIDER_CODE = "pp_stripe";
 const REUSABLE_SESSION_STATUSES = new Set(["pending", "requires_action"]);
 // Stripe may prune keys at 24h (docs.stripe.com/api/idempotent_requests); cap automatic retries at 12h.
+/** Billing cycles of membership checkouts; drop-in sessions share the table but not the reservation. */
+const MEMBERSHIP_BILLING_CYCLES = ["monthly", "annual"] as const;
+
 const CHECKOUT_RECOVERY_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
 /**
@@ -20,7 +23,7 @@ const CHECKOUT_RECOVERY_MAX_AGE_MS = 12 * 60 * 60 * 1000;
  */
 async function providerExpiredCheckouts(prisma: any, adapter: any, organizationId: string, userId: string) {
   const lapsed = await prisma.paymentSession.findMany({
-    where: { organizationId, userId, status: { in: [...REUSABLE_SESSION_STATUSES] }, expiresAt: { lte: new Date() } },
+    where: { organizationId, userId, billingCycle: { in: [...MEMBERSHIP_BILLING_CYCLES] }, status: { in: [...REUSABLE_SESSION_STATUSES] }, expiresAt: { lte: new Date() } },
     select: { id: true, providerSessionId: true }, take: 20,
   });
   const confirmed: Array<{ id: string; providerSessionId: string }> = [];
@@ -187,7 +190,9 @@ export async function initiateMembershipCheckoutForUser(input: {
       });
     }
     const open = await tx.paymentSession.findMany({
-      where: { organizationId, userId: user.id, status: { in: ["pending", "processing", "requires_action", "failed"] } },
+      // Only membership checkouts reserve the account; a drop-in or other one-off checkout
+      // (its own billingCycle) is a separate purchase and never blocks joining.
+      where: { organizationId, userId: user.id, billingCycle: { in: [...MEMBERSHIP_BILLING_CYCLES] }, status: { in: ["pending", "processing", "requires_action", "failed"] } },
       orderBy: [{ createdAt: "desc" }],
       take: 50,
     });
