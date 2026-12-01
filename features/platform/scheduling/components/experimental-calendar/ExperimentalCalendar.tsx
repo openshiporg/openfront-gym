@@ -223,11 +223,11 @@ export function ExperimentalCalendar({
       <div className="flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div className="flex min-w-0 items-center gap-2">
           <div className="flex items-center rounded-lg border bg-background p-0.5" aria-label="Calendar navigation">
-            <Button variant="ghost" size="icon" className="size-7" onClick={() => move(-1)} aria-label={`Previous ${view}`}>
+            <Button variant="ghost" size="icon" className="size-10 md:size-7" onClick={() => move(-1)} aria-label={`Previous ${view}`}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="sm" className="h-7 px-2.5 text-xs" onClick={() => { const gymToday = gridDay(gymDayKey(new Date(), timeZone)); setCurrentDate(gymToday); setSelectedDate(gymToday) }}>Today</Button>
-            <Button variant="ghost" size="icon" className="size-7" onClick={() => move(1)} aria-label={`Next ${view}`}>
+            <Button variant="ghost" size="sm" className="h-10 px-3 text-xs md:h-7 md:px-2.5" onClick={() => { const gymToday = gridDay(gymDayKey(new Date(), timeZone)); setCurrentDate(gymToday); setSelectedDate(gymToday) }}>Today</Button>
+            <Button variant="ghost" size="icon" className="size-10 md:size-7" onClick={() => move(1)} aria-label={`Next ${view}`}>
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
@@ -241,9 +241,9 @@ export function ExperimentalCalendar({
             <span className="shrink-0 text-xs font-medium text-amber-700 dark:text-amber-400" role="status">Too many sessions to show every one; open a shorter range</span>
           ) : null}
         </div>
-        <TabsList aria-label="Calendar view" className="h-8 gap-0.5 rounded-lg border bg-muted/50 p-0.5">
+        <TabsList aria-label="Calendar view" className="h-11 gap-0.5 rounded-lg border bg-muted/50 p-0.5 md:h-8">
           {(["month", "week", "day", "agenda"] as CalendarView[]).map((option) => (
-            <TabsTrigger key={option} value={option} className="h-7 rounded-md px-3 text-xs font-medium capitalize">
+            <TabsTrigger key={option} value={option} className="h-10 rounded-md px-3 text-xs font-medium capitalize md:h-7">
               {option}
             </TabsTrigger>
           ))}

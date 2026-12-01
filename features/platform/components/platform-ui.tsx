@@ -527,11 +527,11 @@ export function NativeSelect({ className, ...props }: React.ComponentProps<"sele
 
 /** Operator-density text input (the base Input is sized for storefront forms). */
 export function FieldInput({ className, ...props }: React.ComponentProps<typeof Input>) {
-  return <Input {...props} className={cn("h-9 px-3 text-sm", className)} />;
+  return <Input {...props} className={cn("h-9 px-3 text-base md:text-sm", className)} />;
 }
 
 export function FieldTextarea({ className, ...props }: React.ComponentProps<typeof Textarea>) {
-  return <Textarea {...props} className={cn("min-h-20 text-sm", className)} />;
+  return <Textarea {...props} className={cn("min-h-20 text-base md:text-sm", className)} />;
 }
 
 export function FormField({

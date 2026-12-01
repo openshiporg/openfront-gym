@@ -366,7 +366,7 @@ export function StoreSettingsPage({ initial, loadError, canPublishPolicy = false
                           <Textarea
                             value={logoIcon}
                             onChange={(e) => setLogoIcon(e.target.value)}
-                            className="font-mono text-xs min-h-[300px]"
+                            className="font-mono text-base md:text-xs min-h-[300px]"
                             placeholder="<svg>...</svg>"
                           />
                           <div className="flex items-center gap-2">
@@ -524,20 +524,20 @@ export function StoreSettingsPage({ initial, loadError, canPublishPolicy = false
                   <FieldInput value={form.heroSubheadline} onChange={set('heroSubheadline')} maxLength={2000} />
                 </FormField>
                 <FormField label="Hero image link" optional hint="Web address of the photo behind the headline.">
-                  <FieldInput value={form.heroImageUrl} onChange={set('heroImageUrl')} maxLength={500} className="font-mono text-xs" />
+                  <FieldInput value={form.heroImageUrl} onChange={set('heroImageUrl')} maxLength={500} className="font-mono text-base md:text-xs" />
                 </FormField>
                 <div className="grid gap-4 rounded-lg border p-3.5 sm:grid-cols-2">
                   <FormField label="Primary button label" optional>
                     <FieldInput value={form.heroPrimaryCtaLabel} onChange={set('heroPrimaryCtaLabel')} maxLength={100} />
                   </FormField>
                   <FormField label="Primary button link" optional hint="Leave both empty for the default button.">
-                    <FieldInput value={form.heroPrimaryCtaHref} onChange={set('heroPrimaryCtaHref')} maxLength={500} placeholder="/join" className="font-mono text-xs" />
+                    <FieldInput value={form.heroPrimaryCtaHref} onChange={set('heroPrimaryCtaHref')} maxLength={500} placeholder="/join" className="font-mono text-base md:text-xs" />
                   </FormField>
                   <FormField label="Secondary button label" optional>
                     <FieldInput value={form.heroSecondaryCtaLabel} onChange={set('heroSecondaryCtaLabel')} maxLength={100} />
                   </FormField>
                   <FormField label="Secondary button link" optional>
-                    <FieldInput value={form.heroSecondaryCtaHref} onChange={set('heroSecondaryCtaHref')} maxLength={500} placeholder="/schedule" className="font-mono text-xs" />
+                    <FieldInput value={form.heroSecondaryCtaHref} onChange={set('heroSecondaryCtaHref')} maxLength={500} placeholder="/schedule" className="font-mono text-base md:text-xs" />
                   </FormField>
                 </div>
               </PanelBody>
