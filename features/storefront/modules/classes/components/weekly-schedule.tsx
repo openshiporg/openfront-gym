@@ -51,6 +51,14 @@ export default function WeeklySchedule({ scheduleData, truncated = false, loaded
   // After a read that stopped early, dates from the last one reached aren't complete.
   const notLoaded = (key: string) => Boolean(loadedThroughKey && key >= loadedThroughKey);
   const canContinue = Boolean(loadedThroughKey && loadedThroughKey !== allDays[0]?.key);
+  // The day after the strip: the next two weeks start there.
+  const laterKey = (() => {
+    const last = days.at(-1)?.key;
+    if (!last) return null;
+    const next = new Date(`${last}T12:00:00Z`);
+    next.setUTCDate(next.getUTCDate() + 1);
+    return next.toISOString().slice(0, 10);
+  })();
   const weekStart = Math.floor(Math.max(0, allDays.findIndex(item => item.key === day.key)) / 7) * 7;
   const visibleDays = week ? allDays.slice(weekStart, weekStart + 7) : [day];
   const coaches = coachOptions;
@@ -216,7 +224,12 @@ export default function WeeklySchedule({ scheduleData, truncated = false, loaded
           {canContinue ? <>Sessions are shown up to {allDays.find(item => item.key === loadedThroughKey)?.full ?? "a later date"}. <button type="button" className="sf-link" onClick={() => navigate({ from: loadedThroughKey, date: loadedThroughKey, book: null })}>Show sessions from that date</button></> : "This date has more sessions than can be shown at once. Filter by class or coach to see them all."}
         </p>
       ) : null}
-      {startsLater ? <p className="sf-meta"><button type="button" className="sf-link" onClick={() => navigate({ from: null, date: null, book: null })}>Back to today</button></p> : null}
+      {!truncated && laterKey ? (
+        <p className="sf-meta">
+          <button type="button" className="sf-link" onClick={() => navigate({ from: laterKey, date: laterKey, book: null, view: null })}>Later dates</button>
+          {startsLater ? <> · <button type="button" className="sf-link" onClick={() => navigate({ from: null, date: null, book: null })}>Back to today</button></> : null}
+        </p>
+      ) : startsLater ? <p className="sf-meta"><button type="button" className="sf-link" onClick={() => navigate({ from: null, date: null, book: null })}>Back to today</button></p> : null}
     </div>
 
     {selectedClass ? <ClassBookingModal key={selectedClass.id} isOpen onClose={() => navigate({ book: null })} classData={{ ...selectedClass, date: selectedClass.dateLabel }} viewer={viewer} onBookingSuccess={() => router.refresh()} onReturnFocus={() => { (bookingTrigger.current || document.querySelector<HTMLButtonElement>(".sf-dates [aria-current]"))?.focus(); }} /> : null}

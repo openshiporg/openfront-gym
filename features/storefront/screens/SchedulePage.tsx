@@ -41,7 +41,10 @@ export async function SchedulePage({ searchParams = {} }: { searchParams?: Recor
   const filters = { coach: param(searchParams.coach), format: param(searchParams.format), q: param(searchParams.q, 100) };
   const config = await getStorefrontConfig();
   const zone = config?.timezone || "UTC";
-  const fromKey = param(searchParams.from, 10);
+  // A date past the 14-day strip (a shared link, or "Later dates") opens the strip at that date.
+  const dateKey = param(searchParams.date, 10);
+  const stripEnd = calendarDays(new Date(), zone).at(-1)?.key ?? "";
+  const fromKey = param(searchParams.from, 10) || (/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && dateKey > stripEnd ? dateKey : "");
   let windowStart: Date | undefined;
   try { windowStart = /^\d{4}-\d{2}-\d{2}$/.test(fromKey) ? localDateStart(fromKey, zone) : undefined; } catch { windowStart = undefined; }
   if (windowStart && windowStart <= new Date()) windowStart = undefined;
