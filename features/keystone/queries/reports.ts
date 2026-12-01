@@ -1,5 +1,6 @@
 import { resolveGymTimeZone, zonedStartOfDay, zonedStartOfMonth, zonedStartOfNextDay } from "../../../lib/timezone";
 import { guardKeystonePrismaResults } from "../lib/prisma-result";
+import { dropInRevenue } from "../lib/drop-in-revenue";
 
 function reportManager(context: any) {
   const session = context.session as any;
@@ -134,9 +135,14 @@ export async function getReportsDashboard(_root: unknown, _args: unknown, contex
     endingSoon: (endingSoon as any[]).map((m) => ({ id: m.id, name: m.member?.name || m.member?.email || "Member", plan: m.tier?.name ?? null, endsAt: m.creditPeriodEnd ?? m.nextBillingDate })),
   };
 
-  const totalRevenue = (completedPaymentAggregate._sum.amount ?? 0) - (completedPaymentAggregate._sum.refundAmount ?? 0);
-  const monthlyRevenue = (monthlyPaymentAggregate._sum.amount ?? 0) - (monthlyPaymentAggregate._sum.refundAmount ?? 0);
-  const settledPayments = completedPaymentAggregate._count._all;
+  // Drop-in classes are paid once and have no membership receipt; they are added to the totals.
+  const [dropInsAll, dropInsMonth] = await Promise.all([
+    dropInRevenue(prisma, organizationId, reportCurrency, { to: now }),
+    dropInRevenue(prisma, organizationId, reportCurrency, { from: monthStart, to: now }),
+  ]);
+  const totalRevenue = (completedPaymentAggregate._sum.amount ?? 0) - (completedPaymentAggregate._sum.refundAmount ?? 0) + dropInsAll.net;
+  const monthlyRevenue = (monthlyPaymentAggregate._sum.amount ?? 0) - (monthlyPaymentAggregate._sum.refundAmount ?? 0) + dropInsMonth.net;
+  const settledPayments = completedPaymentAggregate._count._all + dropInsAll.count;
   const utilization = (upcomingInstances as any[]).map((instance) => {
     const confirmedBookings = (instance.bookings || []).filter((booking: any) => booking.status === "confirmed").length;
     const waitlistCount = (instance.bookings || []).filter((booking: any) => booking.status === "waitlist").length;
@@ -179,7 +185,7 @@ export async function getReportsDashboard(_root: unknown, _args: unknown, contex
       totalRevenue,
       currencyCode: reportCurrency,
       settledPayments,
-      monthlySettledPayments: monthlyPaymentAggregate._count._all,
+      monthlySettledPayments: monthlyPaymentAggregate._count._all + dropInsMonth.count,
       averagePayment: settledPayments ? Math.round(totalRevenue / settledPayments) : 0,
     },
     attendance: {

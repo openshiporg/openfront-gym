@@ -2,6 +2,7 @@ import { KeystoneContext } from "@keystone-6/core/types";
 import { getTenantId } from "../access/tenantPolicy";
 import { resolveGymTimeZone, zonedStartOfMonth } from "../../../lib/timezone";
 import { guardKeystonePrismaResults } from "../lib/prisma-result";
+import { dropInRevenue } from "../lib/drop-in-revenue";
 
 export async function getBillingStats(
   _root: unknown,
@@ -60,10 +61,15 @@ export async function getBillingStats(
       _sum: { amount: true, refundAmount: true },
     }),
   ]);
+  // Drop-in classes are paid once and have no membership receipt; they are added to the totals.
+  const [dropInsAll, dropInsMonth] = await Promise.all([
+    dropInRevenue(prisma, organizationId, currencyCode, { to: now, inclusiveEnd: true }),
+    dropInRevenue(prisma, organizationId, currencyCode, { from: startOfMonth, to: now, inclusiveEnd: true }),
+  ]);
 
   return {
-    totalRevenue: (completedPayments._sum.amount ?? 0) - (completedPayments._sum.refundAmount ?? 0),
-    monthlyRevenue: (monthlyPayments._sum.amount ?? 0) - (monthlyPayments._sum.refundAmount ?? 0),
+    totalRevenue: (completedPayments._sum.amount ?? 0) - (completedPayments._sum.refundAmount ?? 0) + dropInsAll.net,
+    monthlyRevenue: (monthlyPayments._sum.amount ?? 0) - (monthlyPayments._sum.refundAmount ?? 0) + dropInsMonth.net,
     currencyCode,
     timeZone,
     activeSubscriptions,
