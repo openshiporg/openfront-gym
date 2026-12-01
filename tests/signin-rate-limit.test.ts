@@ -23,7 +23,19 @@ function memoryPrisma() {
     upsert: async ({ where, create }: any) => { rows.set(where.key, { ...create }); return create; },
     update: async ({ where, data }: any) => { const row = rows.get(where.key)!; row.count += data.count.increment; return row; },
   };
-  const client: any = { authRateLimitBucket: bucket, $queryRaw: async () => [{ locked: true }] };
+  // The atomic INSERT … ON CONFLICT in consumeAuthAttempt; values arrive in template order:
+  // id, key, count reset time, now, now, then now, resetAt, now, now, now, limit.
+  const $queryRaw = async (_strings: TemplateStringsArray, ...values: any[]) => {
+    const [, key, resetAt, now] = values;
+    const limit = values[values.length - 1];
+    const row = rows.get(key);
+    if (!row) { rows.set(key, { key, count: 1, resetAt }); return [{ count: 1 }]; }
+    const expired = !row.resetAt || row.resetAt <= now;
+    if (!expired && row.count >= limit) return [];
+    if (expired) { row.count = 1; row.resetAt = resetAt; } else row.count += 1;
+    return [{ count: row.count }];
+  };
+  const client: any = { authRateLimitBucket: bucket, $queryRaw };
   client.$transaction = async (fn: any) => fn(client);
   return client;
 }

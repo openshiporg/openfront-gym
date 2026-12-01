@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { guardKeystonePrismaResults } from "../features/keystone/lib/prisma-result";
 
 /**
@@ -34,23 +34,28 @@ export async function consumeAuthAttempt(
   const boundedKey = rateLimitStorageKey(key);
   if (!boundedKey) return false;
   const guardedPrisma = guardKeystonePrismaResults(prisma);
-  return guardedPrisma.$transaction(async (transaction: any) => {
-    await transaction.$queryRaw`SELECT true AS locked FROM (SELECT pg_advisory_xact_lock(hashtextextended(${`auth-rate:${boundedKey}`}, 0))) AS acquired`;
-    const existing = await transaction.authRateLimitBucket.findUnique({ where: { key: boundedKey } });
-    if (!existing || existing.resetAt <= now) {
-      // Opportunistic retention: expired buckets carry no information.
-      await transaction.authRateLimitBucket.deleteMany({ where: { resetAt: { lt: new Date(now.getTime() - 60 * 60 * 1000) }, key: { not: boundedKey } } });
-      await transaction.authRateLimitBucket.upsert({
-        where: { key: boundedKey },
-        create: { key: boundedKey, count: 1, resetAt: new Date(now.getTime() + windowMs) },
-        update: { count: 1, resetAt: new Date(now.getTime() + windowMs) },
-      });
-      return true;
-    }
-    if (existing.count >= limit) return false;
-    await transaction.authRateLimitBucket.update({ where: { key: boundedKey }, data: { count: { increment: 1 } } });
-    return true;
-  });
+  const resetAt = new Date(now.getTime() + windowMs);
+  // One atomic statement (the row lock of ON CONFLICT serialises parallel attempts): no
+  // interactive transaction, so a busy host can never expire it mid-way and fail a sign-in.
+  // An expired (or legacy NULL) window restarts at 1; a spent window is left untouched and
+  // returns no row.
+  const rows = await guardedPrisma.$queryRaw`
+    INSERT INTO "AuthRateLimitBucket" ("id", "key", "count", "resetAt", "createdAt", "updatedAt")
+    VALUES (${randomUUID()}, ${boundedKey}, 1, ${resetAt}, ${now}, ${now})
+    ON CONFLICT ("key") DO UPDATE SET
+      "count" = CASE WHEN "AuthRateLimitBucket"."resetAt" IS NULL OR "AuthRateLimitBucket"."resetAt" <= ${now} THEN 1 ELSE "AuthRateLimitBucket"."count" + 1 END,
+      "resetAt" = CASE WHEN "AuthRateLimitBucket"."resetAt" IS NULL OR "AuthRateLimitBucket"."resetAt" <= ${now} THEN ${resetAt} ELSE "AuthRateLimitBucket"."resetAt" END,
+      "updatedAt" = ${now}
+    WHERE "AuthRateLimitBucket"."resetAt" IS NULL OR "AuthRateLimitBucket"."resetAt" <= ${now} OR "AuthRateLimitBucket"."count" < ${limit}
+    RETURNING "count"`;
+  if (!Array.isArray(rows) || rows.length === 0) return false;
+  if (Number(rows[0]?.count) === 1) {
+    // Opportunistic retention when a window starts: expired buckets carry no information.
+    await guardedPrisma.authRateLimitBucket
+      .deleteMany({ where: { resetAt: { lt: new Date(now.getTime() - 60 * 60 * 1000) }, key: { not: boundedKey } } })
+      .catch(() => undefined);
+  }
+  return true;
 }
 
 /**
