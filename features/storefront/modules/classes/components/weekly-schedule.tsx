@@ -108,7 +108,7 @@ export default function WeeklySchedule({ scheduleData, truncated = false, loaded
           <div className="sf-session-meta">
             {session.instructorId ? <Link href={`/instructors/${session.instructorId}`}>{session.instructor}</Link> : <span>{session.instructor}</span>}
             {level ? <span>{level}</span> : null}
-            {session.location ? <span>{session.location}</span> : null}
+            {session.location ? <span className="sf-session-place">{session.location}</span> : null}
           </div>
         </div>
         <div className="sf-session-action">

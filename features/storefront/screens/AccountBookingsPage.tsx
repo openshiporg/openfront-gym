@@ -153,6 +153,11 @@ function BookingRow({
       </div>
       {canCancel && booking.status !== "cancelled" ? (
         <div className="sf-booking-side">
+          {booking.status === "confirmed" && instance?.endsAt && !instance.isCancelled ? (
+            <a href={`/calendar/${booking.id}.ics`} className="sf-btn" data-variant="secondary" data-size="sm" download>
+              <CalendarPlus aria-hidden="true" />Add to calendar<span className="sr-only">: {name}{date ? `, ${formatOccurrenceDate(date, timeZone)}` : ""}</span>
+            </a>
+          ) : null}
           <CancelBookingForm bookingId={booking.id} sessionName={`${name}${date ? `, ${formatOccurrenceDate(date, timeZone)}, ${formatOccurrenceTime(date, timeZone)}` : ""}`} waitlist={booking.status === "waitlist"} dropIn={booked?.credit?.basis === "drop_in_paid"} lateWindowHours={booking.status === "confirmed" && date && lateCancelHours > 0 && new Date(date).getTime() - now < lateCancelHours * 3_600_000 ? lateCancelHours : 0} />
         </div>
       ) : null}

@@ -22,8 +22,10 @@ export async function MembershipsPage({ searchParams }: { searchParams?: Promise
       <div className="sf-wrap">
         <PageHead title="Memberships" aside={<ArrowLink href={contactPath("membership", "/memberships")} size="sm">Membership questions</ArrowLink>} />
         <div className="sf-stack" data-gap="lg">
-          <MembershipTiers after={after} />
-          {dropInPrice ? (
+          <MembershipTiers
+            after={after}
+            dropInPrice={dropInPrice}
+            dropInNote={dropInPrice ? (
             <Banner
               title={`Drop in for $${(dropInPrice / 100).toFixed(dropInPrice % 100 ? 2 : 0)}`}
               action={<ArrowLink href="/schedule" size="sm">Pick a class</ArrowLink>}
@@ -38,6 +40,7 @@ export async function MembershipsPage({ searchParams }: { searchParams?: Promise
               Day passes aren’t sold online. The front desk arranges drop-in and trial visits.
             </Banner>
           )}
+          />
         </div>
       </div>
     </div>

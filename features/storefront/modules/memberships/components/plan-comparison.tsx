@@ -9,7 +9,7 @@ import { joinPath } from "@/features/storefront/lib/return-path";
 import { termLabel } from "@/features/storefront/lib/presentation";
 import { ArrowLink, EmptyState } from "@/features/storefront/modules/common/ui";
 
-export default function PlanComparison({ tiers, currencyCode }: { tiers: MembershipTierData[]; currencyCode: string }) {
+export default function PlanComparison({ tiers, currencyCode, dropInPrice = 0 }: { tiers: MembershipTierData[]; currencyCode: string; dropInPrice?: number }) {
   const params = useSearchParams() ?? new URLSearchParams(); const router = useRouter();
   const cycle = params.get("cycle") === "annual" ? "annual" : "monthly";
   const usd = currencyCode.toUpperCase() === "USD";
@@ -60,6 +60,20 @@ export default function PlanComparison({ tiers, currencyCode }: { tiers: Members
           </article>
         );
       })}
+      {dropInPrice && tiers.length === 1 ? (
+        <article className="sf-plan" data-kind="single">
+          <div className="sf-plan-head">
+            <h2>Single class</h2>
+            <p className="sf-meta">No membership needed</p>
+          </div>
+          <div className="sf-stack" data-gap="sm">
+            <p className="sf-price"><strong>{formatMajorUnits(dropInPrice / 100, currencyCode)}</strong><span>/ class</span></p>
+            <p className="sf-meta">{currencyCode.toUpperCase()}, paid when you book</p>
+          </div>
+          <p>Pay for one class when you book it from the schedule.</p>
+          <Link className="sf-btn" data-variant="secondary" data-block href="/schedule">Pick a class</Link>
+        </article>
+      ) : null}
     </div>
 
     {tiers.length > 1 ? (
