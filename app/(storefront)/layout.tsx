@@ -21,10 +21,14 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: config.name, template: `%s · ${config.name}` },
     description,
     openGraph: {
+      type: "website",
+      siteName: config.name,
       title: config.name,
       description,
-      images: config.heroImageUrl ? [{ url: config.heroImageUrl }] : undefined,
+      // A stable address: uploaded photos are served through short-lived signed links.
+      images: config.heroImageUrl ? [{ url: "/club-photo" }] : undefined,
     },
+    twitter: { card: config.heroImageUrl ? "summary_large_image" : "summary" },
   };
 }
 

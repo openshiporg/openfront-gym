@@ -1125,6 +1125,7 @@ html:not(.dark) body:has(.sf-root) { background: #f9f9fa; }
   .sf-home-hero h1 { max-width: 16ch; font-size: clamp(2.25rem, 1.5rem + 3vw, 4rem); font-weight: 700; line-height: 1.02; letter-spacing: -0.04em; text-wrap: balance; }
   .sf-home-hero-copy > p { max-width: 34rem; color: var(--sf-ink-2); font-size: 1.125rem; line-height: 1.5; }
   .sf-home-hero-copy .sf-actions { margin-top: 8px; }
+  .sf-home-hero-copy > .sf-state { justify-self: start; font-size: 0.875rem; }
   .sf-home-hero-photo { position: relative; margin: 0; aspect-ratio: 3 / 2; overflow: hidden; border-radius: 6px; background: var(--sf-surface); }
   .sf-home-hero-photo img { object-fit: cover; }
   @media (min-width: 900px) {
@@ -1172,6 +1173,20 @@ html:not(.dark) body:has(.sf-root) { background: #f9f9fa; }
   .sf-home-classes .sf-text-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .sf-home-photo { position: relative; display: block; aspect-ratio: 3 / 2; margin-bottom: 8px; overflow: hidden; border-radius: 4px; background: var(--sf-surface); }
   .sf-home-photo img { object-fit: cover; }
+  /* One published class: a full-width feature with its next sessions. */
+  .sf-home-feature { position: relative; display: grid; gap: 20px; padding-top: 20px; }
+  .sf-home-feature .sf-home-photo { margin-bottom: 0; border-radius: 6px; }
+  .sf-home-feature h3 { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
+  .sf-home-feature h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .sf-home-next { display: grid; margin-block: 8px 4px; border-top: 1px solid var(--sf-line); }
+  .sf-home-next > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 16px; min-height: 48px; border-bottom: 1px solid var(--sf-line); font-variant-numeric: tabular-nums; }
+  .sf-home-next > li > .sf-meta { display: none; }
+  .sf-home-next .sf-link { display: inline-flex; min-height: 44px; min-width: 44px; align-items: center; justify-content: flex-end; }
+  @media (min-width: 640px) {
+    .sf-home-next > li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+    .sf-home-next > li > .sf-meta { display: inline; }
+  }
+  @media (min-width: 900px) { .sf-home-feature { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px; align-items: center; } }
 
   /* Memberships: three columns divided by rules. */
   .sf-home-plans { display: grid; }

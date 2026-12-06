@@ -14,6 +14,8 @@ import { calendarDays, creditLabel, localDateKey } from "@/features/storefront/l
 import { mapLink, publishedHours } from "@/features/storefront/lib/contact-config";
 import { difficultyLabel, documentText } from "@/features/storefront/lib/presentation";
 import { classTypePhoto } from "@/features/storefront/lib/media";
+import { clubOpenStatus } from "@/features/storefront/lib/open-status";
+import { clubJsonLd, siteOrigin } from "@/features/storefront/lib/seo";
 import { ArrowLink, EmptyState } from "@/features/storefront/modules/common/ui";
 import { HoursList } from "@/features/storefront/modules/layout/templates/footer";
 import HomeDaySchedule, { type HomeSession } from "@/features/storefront/modules/classes/components/home-day-schedule";
@@ -21,9 +23,17 @@ import { timeZoneLabel } from "@/lib/time-zone-label";
 
 export async function generateMetadata(): Promise<Metadata> {
   const config = await getStorefrontConfig();
+  const title = getStorefrontBrandName(config);
+  const description = config?.heroSubheadline || config?.description || UNCONFIGURED_STOREFRONT.description;
+  const origin = siteOrigin();
+  const images = config?.heroImageUrl ? [{ url: "/club-photo" }] : undefined;
   return {
-    title: { absolute: getStorefrontBrandName(config) },
-    description: config?.heroSubheadline || config?.description || UNCONFIGURED_STOREFRONT.description,
+    metadataBase: origin ? new URL(origin) : undefined,
+    title: { absolute: title },
+    description,
+    alternates: origin ? { canonical: "/" } : undefined,
+    openGraph: { type: "website", siteName: title, title, description, url: origin ? "/" : undefined, images },
+    twitter: { card: images ? "summary_large_image" : "summary", title, description, images: images?.map((image) => image.url) },
   };
 }
 
@@ -37,6 +47,11 @@ function planIncludes(tier: MembershipTierData) {
     tier.personalTrainingSessions > 0 ? `${tier.personalTrainingSessions} personal training ${tier.personalTrainingSessions === 1 ? "session" : "sessions"}` : null,
     ...(tier.features ?? []),
   ].filter((line): line is string => Boolean(line));
+}
+
+/** "Mon, Dec 7" in the club's timezone. */
+function shortDay(startsAt: string, timeZone: string) {
+  return new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric" }).format(new Date(startsAt));
 }
 
 function termLine(tier: MembershipTierData) {
@@ -84,11 +99,19 @@ export async function HomePage() {
   const pickerDays = days.map((day, index) => ({ key: day.key, label: day.label, day: day.key.slice(8).replace(/^0/, ""), full: day.full, today: index === 0 }));
   const hours = publishedHours(config?.hours);
   const sites = config?.clubPhotos ?? [];
+  const status = clubOpenStatus(config?.hours, zone);
+  const dropInPrice = config?.salesOpen === false ? 0 : config?.dropInPrice ?? 0;
+  // A club with one class gets a full-width feature with its next sessions instead of a lone grid cell.
+  const feature = formats.length === 1 ? formats[0] : null;
+  const featureSessions = feature ? sessions.filter((session) => session.classType?.id === feature.id).slice(0, 3) : [];
+  const jsonLd = clubJsonLd(config, brand);
 
   return (
     <div className="sf-home">
+      {jsonLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} /> : null}
       <section className="sf-wrap sf-home-hero" aria-labelledby="home-title">
         <div className="sf-home-hero-copy">
+          {status ? <p className="sf-state" data-tone={status.open ? "ok" : "neutral"}>{status.label}</p> : null}
           <h1 id="home-title">{headline}</h1>
           {subline ? <p>{subline}</p> : null}
           <div className="sf-actions">
@@ -121,6 +144,28 @@ export async function HomePage() {
             <h2 id="home-classes">Classes</h2>
             <Link href="/classes" className="sf-link">All classes</Link>
           </div>
+          {feature ? (
+            <article className="sf-home-feature">
+              {classTypePhoto(feature) ? <span className="sf-home-photo"><Image src={classTypePhoto(feature)!} alt="" fill sizes="(max-width: 899px) 100vw, 520px" unoptimized /></span> : null}
+              <div className="sf-stack" data-gap="sm">
+                <h3><Link href={`/classes/${feature.id}`}>{feature.name}</Link></h3>
+                <p className="sf-meta">{[difficultyLabel(feature.difficulty), `${feature.duration} min`].filter(Boolean).join(" · ")}</p>
+                {documentText(feature.description) ? <p className="sf-text-2">{documentText(feature.description)}</p> : null}
+                {featureSessions.length ? (
+                  <ol className="sf-home-next" aria-label={`Next ${feature.name} sessions`}>
+                    {featureSessions.map((session) => (
+                      <li key={session.id}>
+                        <span>{shortDay(session.startsAt, zone)} · {formatOccurrenceTime(session.startsAt, zone)}</span>
+                        <span className="sf-meta">{session.instructor?.name ?? ""}</span>
+                        <Link href={bookingReturnPath(session.id)} className="sf-link">{session.availability.spotsRemaining > 0 ? "Book" : "Waitlist"}<span className="sr-only"> {sessionName(session)}, {shortDay(session.startsAt, zone)}</span></Link>
+                      </li>
+                    ))}
+                  </ol>
+                ) : null}
+                <p><Link href={`/classes/${feature.id}`} className="sf-link">About this class<ArrowRight aria-hidden="true" /></Link></p>
+              </div>
+            </article>
+          ) : (
           <ul className="sf-home-classes">
             {formats.slice(0, 6).map((format) => {
               const description = documentText(format.description);
@@ -136,6 +181,7 @@ export async function HomePage() {
               );
             })}
           </ul>
+          )}
         </section>
       ) : null}
 
@@ -161,6 +207,15 @@ export async function HomePage() {
                 </li>
               );
             })}
+            {dropInPrice > 0 && tiers.length < 3 ? (
+              <li>
+                <h3>Single class</h3>
+                <p className="sf-home-price"><strong>{formatMajorUnits(dropInPrice / 100, currency)}</strong> a class</p>
+                <p className="sf-meta">No membership needed</p>
+                <p className="sf-text-2">Pay for one class when you book it from the schedule.</p>
+                <Link href="/schedule" className="sf-btn" data-variant="secondary" aria-label="Pick a class to drop in">Pick a class</Link>
+              </li>
+            ) : null}
           </ul>
         ) : (
           <EmptyState title="No plans published" action={<ArrowLink href="/contact">Contact</ArrowLink>} />
