@@ -46,3 +46,10 @@ test("a full refund of a paid drop-in releases its upcoming class booking throug
   assert.match(lifecycle, /path: \["credit", "paymentSessionId"\]/);
   assert.match(lifecycle, /cancelCapacityControlledBooking\(context\.prisma, \{ bookingId: booking\.id, actor \}\)/);
 });
+
+test("front-desk and kiosk check-in admit a visitor on a paid drop-in for a class starting soon, and refuse everyone else without a membership", () => {
+  const lifecycle = source("features/keystone/mutations/gymLifecycle.ts");
+  assert.match(lifecycle, /DROP_IN_ADMIT_BEFORE_START_MS/);
+  assert.match(lifecycle, /if \(!dropIns\.some\(\(booking: any\) => isDropInBooking\(booking\)\)\) throw membershipError/);
+  assert.match(lifecycle, /admittedOnDropIn \? null : member\.user\.membership/);
+});

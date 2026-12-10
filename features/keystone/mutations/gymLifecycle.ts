@@ -416,6 +416,9 @@ export async function undoCapacityControlledAttendance(
 }
 
 const STALE_OPEN_VISIT_MS = 12 * 60 * 60 * 1000;
+/** A paid drop-in admits its visitor from two hours before the class starts until three hours after. */
+const DROP_IN_ADMIT_BEFORE_START_MS = 2 * 60 * 60 * 1000;
+const DROP_IN_ADMIT_AFTER_START_MS = 3 * 60 * 60 * 1000;
 
 export async function recordCapacityControlledMemberCheckIn(
   prisma: any,
@@ -444,8 +447,23 @@ export async function recordCapacityControlledMemberCheckIn(
     assertActorOrganization(input.actor, member.organizationId);
     if (member.status !== "active") throw new Error(`Member status is ${member.status}`);
     if (member.user.membership?.id) await assertNoPendingMembershipFreeze(transaction, input.actor.organizationId!, member.user.membership.id);
-    assertMembershipServiceEligibility(member.user.membership, new Date(), { renewalGrace: true });
-    await assertFacilityAccessHours(transaction, input.actor.organizationId!, member.user.membership, new Date());
+    // A member is admitted on their membership; a visitor with a paid drop-in for a class starting soon is admitted on that.
+    let admittedOnDropIn = false;
+    try {
+      assertMembershipServiceEligibility(member.user.membership, new Date(), { renewalGrace: true });
+    } catch (membershipError) {
+      const now = Date.now();
+      const dropIns = await transaction.classBooking.findMany({
+        where: {
+          memberId: member.id, organizationId: input.actor.organizationId, status: "confirmed",
+          classInstance: { isCancelled: false, date: { gte: new Date(now - DROP_IN_ADMIT_AFTER_START_MS), lte: new Date(now + DROP_IN_ADMIT_BEFORE_START_MS) } },
+        },
+        select: { serviceSnapshot: true },
+      });
+      if (!dropIns.some((booking: any) => isDropInBooking(booking))) throw membershipError;
+      admittedOnDropIn = true;
+    }
+    await assertFacilityAccessHours(transaction, input.actor.organizationId!, admittedOnDropIn ? null : member.user.membership, new Date());
     await assertParticipationAllowed(transaction, input.actor.organizationId!, member.id, new Date(), input.locationId);
 
     if (input.locationId) {
@@ -482,7 +500,7 @@ export async function recordCapacityControlledMemberCheckIn(
         locationId: input.locationId || null,
         method,
         membershipValidated: true,
-        validationNotes: "Validated by controlled check-in transition",
+        validationNotes: admittedOnDropIn ? "Admitted on a paid drop-in class booking" : "Validated by controlled check-in transition",
       },
     });
     return { checkIn, reused: false };
