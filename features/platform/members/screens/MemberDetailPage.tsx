@@ -20,6 +20,7 @@ import { gymGraphql } from "@/features/platform/lib/gym-graphql";
 import { requirePeopleManager } from "@/features/platform/lib/current-user";
 import { formatMinorUnits } from "@/features/platform/lib/currency";
 import { timeZoneLabel } from "@/lib/time-zone-label";
+import { MemberBookClassForm } from "../components/MemberBookClassForm";
 
 type Booking = { id: string; status: string; bookedAt: string | null; sessionId: string | null; className: string; startsAt: string | null; sessionCancelled: boolean };
 type Detail = {
@@ -111,6 +112,16 @@ export default async function MemberDetailPage({ id }: { id: string }) {
   const admin = Boolean(role?.canManageAllRecords);
   const canCheckIn = admin || Boolean(role?.canManageCheckIns || role?.canManageFacilities);
   const name = member.name || "Unnamed member";
+  const canBook = member.status === "active" && (admin || Boolean(role?.canManagePeople || role?.canManageCheckIns));
+  const bookable = canBook
+    ? await gymGraphql<{ classInstances: Array<{ id: string; date: string; classSchedule: { name: string | null } | null }> }>(
+        `query BookableClasses($now: DateTime!) { classInstances(where: { date: { gt: $now }, isCancelled: { equals: false } }, orderBy: { date: asc }, take: 60) { id date classSchedule { name } } }`,
+        { now: new Date().toISOString() },
+      )
+    : null;
+  const bookableSessions = bookable?.success
+    ? bookable.data.classInstances.map((row) => ({ value: row.id, label: `${dayTime(row.date)} · ${row.classSchedule?.name || "Class"}` }))
+    : [];
 
   const header = (
     <PlatformHeader
@@ -159,6 +170,12 @@ export default async function MemberDetailPage({ id }: { id: string }) {
                 <PanelHeader icon={CalendarCheck} title="Upcoming bookings" count={data.upcomingBookings.length} description={`Times in ${timeZoneLabel(timeZone)}.`} />
                 <Rows empty="Nothing booked ahead.">{data.upcomingBookings.map(bookingRow)}</Rows>
               </Panel>
+              {canBook ? (
+                <Panel>
+                  <PanelHeader icon={CalendarCheck} title="Book into a class" description="Uses the member's plan credits, or the class waitlist when it is full." />
+                  <MemberBookClassForm memberId={member.id} sessions={bookableSessions} />
+                </Panel>
+              ) : null}
               <Panel>
                 <PanelHeader icon={CalendarCheck} title="Earlier bookings" description={`${data.bookingCount} ${data.bookingCount === 1 ? "booking" : "bookings"} in all; the latest are shown.`} />
                 <Rows empty="No earlier bookings.">{data.pastBookings.map(bookingRow)}</Rows>

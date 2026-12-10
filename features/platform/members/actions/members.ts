@@ -80,3 +80,23 @@ export async function inviteMemberAction(
         email,
       };
 }
+
+export type BookMemberState = { status: "idle" | "booked" | "waitlist" | "error"; message: string | null };
+
+/** Staff book a member into a class from the member's page; the same capacity, credit and waiver rules apply as when the member books. */
+export async function bookMemberIntoClassAction(_previous: BookMemberState, formData: FormData): Promise<BookMemberState> {
+  const memberId = String(formData.get("memberId") ?? "");
+  const classInstanceId = String(formData.get("classInstanceId") ?? "");
+  if (!memberId || !classInstanceId) return { status: "error", message: "Choose a class first." };
+  const result = await keystoneClient<{ bookClass: { booking: { status: string } | null } }>(`
+    mutation StaffBookClass($classInstanceId: ID!, $memberId: ID!) {
+      bookClass(classInstanceId: $classInstanceId, memberId: $memberId) { booking { id status } }
+    }
+  `, { classInstanceId, memberId });
+  if (!result.success) return { status: "error", message: staffActionError(result, "The booking could not be made. Nothing was changed.") };
+  revalidatePath(`/dashboard/platform/members/${memberId}`);
+  revalidatePath(`/dashboard/platform/rosters/${classInstanceId}`);
+  return result.data.bookClass.booking?.status === "waitlist"
+    ? { status: "waitlist", message: "The class is full, so the member is on its waitlist." }
+    : { status: "booked", message: "Booked. It shows under Upcoming bookings." };
+}

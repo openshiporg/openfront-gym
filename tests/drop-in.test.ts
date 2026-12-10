@@ -53,3 +53,11 @@ test("front-desk and kiosk check-in admit a visitor on a paid drop-in for a clas
   assert.match(lifecycle, /if \(!dropIns\.some\(\(booking: any\) => isDropInBooking\(booking\)\)\) throw membershipError/);
   assert.match(lifecycle, /admittedOnDropIn \? null : member\.user\.membership/);
 });
+
+test("front desk and member managers can book a member into a class from the staff member page", () => {
+  const booking = source("features/keystone/mutations/classBooking.ts");
+  assert.match(booking, /actorCanManageAllRecords: actor\.canManageAllRecords \|\| actor\.canManagePeople \|\| actor\.canManageCheckIns/);
+  const page = source("features/platform/members/screens/MemberDetailPage.tsx");
+  assert.match(page, /MemberBookClassForm/);
+  assert.match(source("features/platform/members/actions/members.ts"), /bookMemberIntoClassAction/);
+});

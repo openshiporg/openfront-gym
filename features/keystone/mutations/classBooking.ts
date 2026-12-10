@@ -102,7 +102,8 @@ export async function bookClass(
     memberId,
     actorUserId: actor.userId,
     actorOrganizationId: organizationId,
-    actorCanManageAllRecords: actor.canManageAllRecords,
+    // Front desk and member managers book on a member's behalf, as an owner does.
+    actorCanManageAllRecords: actor.canManageAllRecords || actor.canManagePeople || actor.canManageCheckIns,
     capacityMode: 'waitlist',
   });
   const booking = await context.sudo().query.ClassBooking.findOne({
