@@ -1,4 +1,4 @@
-![openfront-gym](.github/logo.svg)
+![openfront-gym](https://github.com/user-attachments/assets/d7fed0d9-b485-4e40-ac26-86dd067ca2ef)
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fopenshiporg%2Fopenfront-gym&env=DATABASE_URL%2CSESSION_SECRET%2CNEXTAUTH_URL%2CS3_BUCKET_NAME%2CS3_REGION%2CS3_ENDPOINT%2CS3_ACCESS_KEY_ID%2CS3_SECRET_ACCESS_KEY)
 
