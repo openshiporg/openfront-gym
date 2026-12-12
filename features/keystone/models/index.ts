@@ -44,10 +44,13 @@ import { MemberImportRecord } from './MemberImportRecord';
 import { RetailItem, RetailSale, RetailReturn, RetailStockEntry, RetailClose } from './RetailModels';
 import { CounterPaymentAttempt } from './CounterPaymentAttempt';
 import { StaffIntent } from './StaffIntent';
+import { OAuthApp } from './OAuthApp';
+import { OAuthToken } from './OAuthToken';
 
 export const models = {
   RetailItem, RetailSale, RetailReturn, RetailStockEntry, RetailClose, CounterPaymentAttempt, StaffIntent,
   MemberImportRecord,
+  OAuthApp, OAuthToken,
   TrainingPackage, TrainingCreditEntry, CoachingAssignment, TrainingLead,
   ContactMessage,
   GiftCard,

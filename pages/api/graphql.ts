@@ -1,4 +1,5 @@
 import { keystoneContext } from '../../features/keystone/context'
+import { useMcpScopeGuard } from "../../features/keystone/mcp-oauth/guard";
 import { createYoga } from "graphql-yoga";
 import { gymGraphqlAdmissionPlugin } from "../../features/keystone/security/graphql-limits";
 import { graphqlListPathMultiplierPlugin } from "../../features/keystone/security/graphql-query-cost";
@@ -71,7 +72,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   return createYoga({
-    plugins: [gymGraphqlAdmissionPlugin, graphqlListPathMultiplierPlugin, suspendedTenantPlugin, signInRateLimitPlugin],
+    // MCP OAuth scopes only narrow: read-only tokens cannot mutate, no token can manage credentials.
+    plugins: [gymGraphqlAdmissionPlugin, graphqlListPathMultiplierPlugin, suspendedTenantPlugin, signInRateLimitPlugin, useMcpScopeGuard()],
     maskedErrors: gymMaskedErrors,
     graphiql: false,
     graphqlEndpoint: "/api/graphql",
@@ -91,7 +93,7 @@ function isAllowedUploadRequest(req: NextApiRequest) {
   const origin = req.headers.origin;
   if (!origin) return true;
   try {
-    return new URL(origin).host === String(req.headers['x-forwarded-host'] || req.headers.host || '');
+    return new URL(origin).host === String(req.headers.host || '');
   } catch {
     return false;
   }

@@ -17,13 +17,11 @@ export async function getBaseUrl(): Promise<string> {
       // Import headers from next/headers (only works in app directory)
       const headersList = await headers();
       
-      // Try x-forwarded-host first (common in production deployments)
-      const host = headersList.get('x-forwarded-host') || headersList.get('host');
-      const protocol = headersList.get('x-forwarded-proto') || 'https';
-      
-      if (host) {
-        return `${protocol}://${host}`;
-      }
+      // APP_URL when set, else the Host this request arrived on.
+      // X-Forwarded-* headers are never read: any caller can send them.
+      const { originFromHeaders } = await import('@/features/keystone/mcp-oauth/core');
+      const origin = originFromHeaders(headersList);
+      if (origin) return origin;
     } catch (e) {
       // headers() might not be available in all contexts (e.g., API routes)
       // Fall through to default

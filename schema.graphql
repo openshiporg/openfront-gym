@@ -942,6 +942,234 @@ input MemberRelateToOneForCreateInput {
   connect: MemberWhereUniqueInput
 }
 
+type OAuthApp {
+  id: ID!
+  name: String
+  clientId: String
+  clientSecret: String
+  tokenEndpointAuthMethod: String
+  redirectUris: JSON
+  scopes: JSON
+  webhookUrl: String
+  status: String
+  installUrl: String
+  uninstallUrl: String
+  description: String
+  metadata: JSON
+  developerEmail: String
+  privacyPolicyUrl: String
+  termsOfServiceUrl: String
+  supportUrl: String
+  createdAt: DateTime
+  updatedAt: DateTime
+}
+
+input OAuthAppWhereUniqueInput {
+  id: ID
+  clientId: String
+}
+
+input OAuthAppWhereInput {
+  AND: [OAuthAppWhereInput!]
+  OR: [OAuthAppWhereInput!]
+  NOT: [OAuthAppWhereInput!]
+  id: IDFilter
+  name: StringFilter
+  clientId: StringFilter
+  clientSecret: StringFilter
+  tokenEndpointAuthMethod: StringNullableFilter
+  webhookUrl: StringFilter
+  status: StringNullableFilter
+  installUrl: StringFilter
+  uninstallUrl: StringFilter
+  description: StringFilter
+  developerEmail: StringFilter
+  privacyPolicyUrl: StringFilter
+  termsOfServiceUrl: StringFilter
+  supportUrl: StringFilter
+  createdAt: DateTimeFilter
+  updatedAt: DateTimeFilter
+}
+
+input OAuthAppOrderByInput {
+  id: OrderDirection
+  name: OrderDirection
+  clientId: OrderDirection
+  clientSecret: OrderDirection
+  tokenEndpointAuthMethod: OrderDirection
+  webhookUrl: OrderDirection
+  status: OrderDirection
+  installUrl: OrderDirection
+  uninstallUrl: OrderDirection
+  description: OrderDirection
+  developerEmail: OrderDirection
+  privacyPolicyUrl: OrderDirection
+  termsOfServiceUrl: OrderDirection
+  supportUrl: OrderDirection
+  createdAt: OrderDirection
+  updatedAt: OrderDirection
+}
+
+input OAuthAppUpdateInput {
+  name: String
+  clientId: String
+  clientSecret: String
+  tokenEndpointAuthMethod: String
+  redirectUris: JSON
+  scopes: JSON
+  webhookUrl: String
+  status: String
+  installUrl: String
+  uninstallUrl: String
+  description: String
+  metadata: JSON
+  developerEmail: String
+  privacyPolicyUrl: String
+  termsOfServiceUrl: String
+  supportUrl: String
+  createdAt: DateTime
+  updatedAt: DateTime
+}
+
+input OAuthAppUpdateArgs {
+  where: OAuthAppWhereUniqueInput!
+  data: OAuthAppUpdateInput!
+}
+
+input OAuthAppCreateInput {
+  name: String
+  clientId: String
+  clientSecret: String
+  tokenEndpointAuthMethod: String
+  redirectUris: JSON
+  scopes: JSON
+  webhookUrl: String
+  status: String
+  installUrl: String
+  uninstallUrl: String
+  description: String
+  metadata: JSON
+  developerEmail: String
+  privacyPolicyUrl: String
+  termsOfServiceUrl: String
+  supportUrl: String
+  createdAt: DateTime
+  updatedAt: DateTime
+}
+
+type OAuthToken {
+  id: ID!
+  tokenType: String
+  token: String
+  clientId: String
+  user: User
+  scopes: JSON
+  redirectUri: String
+  resource: String
+  expiresAt: DateTime
+  isRevoked: String
+  authorizationCode: String
+  refreshToken: String
+  accessToken: String
+  state: String
+  codeChallenge: String
+  codeChallengeMethod: String
+  createdAt: DateTime
+  updatedAt: DateTime
+}
+
+input OAuthTokenWhereUniqueInput {
+  id: ID
+  token: String
+}
+
+input OAuthTokenWhereInput {
+  AND: [OAuthTokenWhereInput!]
+  OR: [OAuthTokenWhereInput!]
+  NOT: [OAuthTokenWhereInput!]
+  id: IDFilter
+  tokenType: StringFilter
+  token: StringFilter
+  clientId: StringFilter
+  user: UserWhereInput
+  redirectUri: StringFilter
+  resource: StringFilter
+  expiresAt: DateTimeNullableFilter
+  isRevoked: StringNullableFilter
+  authorizationCode: StringFilter
+  refreshToken: StringFilter
+  accessToken: StringFilter
+  state: StringFilter
+  codeChallenge: StringFilter
+  codeChallengeMethod: StringNullableFilter
+  createdAt: DateTimeFilter
+  updatedAt: DateTimeFilter
+}
+
+input OAuthTokenOrderByInput {
+  id: OrderDirection
+  tokenType: OrderDirection
+  token: OrderDirection
+  clientId: OrderDirection
+  redirectUri: OrderDirection
+  resource: OrderDirection
+  expiresAt: OrderDirection
+  isRevoked: OrderDirection
+  authorizationCode: OrderDirection
+  refreshToken: OrderDirection
+  accessToken: OrderDirection
+  state: OrderDirection
+  codeChallenge: OrderDirection
+  codeChallengeMethod: OrderDirection
+  createdAt: OrderDirection
+  updatedAt: OrderDirection
+}
+
+input OAuthTokenUpdateInput {
+  tokenType: String
+  token: String
+  clientId: String
+  user: UserRelateToOneForUpdateInput
+  scopes: JSON
+  redirectUri: String
+  resource: String
+  expiresAt: DateTime
+  isRevoked: String
+  authorizationCode: String
+  refreshToken: String
+  accessToken: String
+  state: String
+  codeChallenge: String
+  codeChallengeMethod: String
+  createdAt: DateTime
+  updatedAt: DateTime
+}
+
+input OAuthTokenUpdateArgs {
+  where: OAuthTokenWhereUniqueInput!
+  data: OAuthTokenUpdateInput!
+}
+
+input OAuthTokenCreateInput {
+  tokenType: String
+  token: String
+  clientId: String
+  user: UserRelateToOneForCreateInput
+  scopes: JSON
+  redirectUri: String
+  resource: String
+  expiresAt: DateTime
+  isRevoked: String
+  authorizationCode: String
+  refreshToken: String
+  accessToken: String
+  state: String
+  codeChallenge: String
+  codeChallengeMethod: String
+  createdAt: DateTime
+  updatedAt: DateTime
+}
+
 type TrainingPackage {
   id: ID!
   organization: Organization
@@ -6817,6 +7045,18 @@ type Mutation {
   updateMemberImportRecords(data: [MemberImportRecordUpdateArgs!]!): [MemberImportRecord]
   deleteMemberImportRecord(where: MemberImportRecordWhereUniqueInput!): MemberImportRecord
   deleteMemberImportRecords(where: [MemberImportRecordWhereUniqueInput!]!): [MemberImportRecord]
+  createOAuthApp(data: OAuthAppCreateInput!): OAuthApp
+  createOAuthApps(data: [OAuthAppCreateInput!]!): [OAuthApp]
+  updateOAuthApp(where: OAuthAppWhereUniqueInput!, data: OAuthAppUpdateInput!): OAuthApp
+  updateOAuthApps(data: [OAuthAppUpdateArgs!]!): [OAuthApp]
+  deleteOAuthApp(where: OAuthAppWhereUniqueInput!): OAuthApp
+  deleteOAuthApps(where: [OAuthAppWhereUniqueInput!]!): [OAuthApp]
+  createOAuthToken(data: OAuthTokenCreateInput!): OAuthToken
+  createOAuthTokens(data: [OAuthTokenCreateInput!]!): [OAuthToken]
+  updateOAuthToken(where: OAuthTokenWhereUniqueInput!, data: OAuthTokenUpdateInput!): OAuthToken
+  updateOAuthTokens(data: [OAuthTokenUpdateArgs!]!): [OAuthToken]
+  deleteOAuthToken(where: OAuthTokenWhereUniqueInput!): OAuthToken
+  deleteOAuthTokens(where: [OAuthTokenWhereUniqueInput!]!): [OAuthToken]
   createTrainingPackage(data: TrainingPackageCreateInput!): TrainingPackage
   createTrainingPackages(data: [TrainingPackageCreateInput!]!): [TrainingPackage]
   updateTrainingPackage(where: TrainingPackageWhereUniqueInput!, data: TrainingPackageUpdateInput!): TrainingPackage
@@ -7225,6 +7465,12 @@ type Query {
   memberImportRecord(where: MemberImportRecordWhereUniqueInput!): MemberImportRecord
   memberImportRecords(where: MemberImportRecordWhereInput! = {}, orderBy: [MemberImportRecordOrderByInput!]! = [], take: Int! = 5001, skip: Int! = 0, cursor: MemberImportRecordWhereUniqueInput): [MemberImportRecord!]
   memberImportRecordsCount(where: MemberImportRecordWhereInput! = {}): Int
+  oAuthApp(where: OAuthAppWhereUniqueInput!): OAuthApp
+  oAuthApps(where: OAuthAppWhereInput! = {}, orderBy: [OAuthAppOrderByInput!]! = [], take: Int! = 5001, skip: Int! = 0, cursor: OAuthAppWhereUniqueInput): [OAuthApp!]
+  oAuthAppsCount(where: OAuthAppWhereInput! = {}): Int
+  oAuthToken(where: OAuthTokenWhereUniqueInput!): OAuthToken
+  oAuthTokens(where: OAuthTokenWhereInput! = {}, orderBy: [OAuthTokenOrderByInput!]! = [], take: Int! = 5001, skip: Int! = 0, cursor: OAuthTokenWhereUniqueInput): [OAuthToken!]
+  oAuthTokensCount(where: OAuthTokenWhereInput! = {}): Int
   trainingPackage(where: TrainingPackageWhereUniqueInput!): TrainingPackage
   trainingPackages(where: TrainingPackageWhereInput! = {}, orderBy: [TrainingPackageOrderByInput!]! = [], take: Int! = 5001, skip: Int! = 0, cursor: TrainingPackageWhereUniqueInput): [TrainingPackage!]
   trainingPackagesCount(where: TrainingPackageWhereInput! = {}): Int

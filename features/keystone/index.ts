@@ -11,6 +11,7 @@ import { withGraphqlListMaxTake } from "./security/graphql-limits";
 import { withReadScopedFilters } from "./security/filter-access";
 import { withSessionListUi } from "./security/list-ui-access";
 import { pooledDatabaseUrl } from './database-url';
+import { withMcpBearerSessions } from "./mcp-oauth/session";
 import { throwKeystonePrismaErrors } from './lib/keystonePrismaErrors';
 
 const isNextBuild = process.env.NEXT_PHASE === "phase-production-build";
@@ -31,6 +32,13 @@ function requiredSecret(name: string) {
   return value;
 }
 
+// MCP OAuth tokens and the session cookie are both signed with this secret: it is always required.
+function requiredSessionSecret() {
+  const value = process.env.SESSION_SECRET;
+  if (!value || value.length < 32) throw new Error("SESSION_SECRET is required and must be at least 32 characters long");
+  return value;
+}
+
 // Every environment names its own database, as in E-commerce; there is no built-in local default.
 const databaseURL = process.env.DATABASE_URL || "";
 if (!databaseURL) throw new Error("DATABASE_URL is required (a postgresql:// connection URL).");
@@ -40,7 +48,7 @@ if (!/^postgres(ql)?:\/\//.test(databaseURL)) {
 
 const sessionConfig = {
   maxAge: 60 * 60 * 24 * 30,
-  secret: requiredSecret("SESSION_SECRET") || "local-only-session-secret-for-tests",
+  secret: requiredSessionSecret(),
 };
 
 /**
@@ -189,7 +197,8 @@ export default withAuth(
     ui: {
       isAccessAllowed: ({ session }) => permissions.canAccessDashboard({ session }),
     },
-    session: statelessSessions(sessionConfig),
+    // MCP OAuth bearer tokens resolve to the approving user; everything else is unchanged.
+    session: withMcpBearerSessions(statelessSessions(sessionConfig)),
     graphql: {
       extendGraphqlSchema,
     },
