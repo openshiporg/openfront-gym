@@ -1,3 +1,4 @@
+import { dropInMessage } from "../lib/drop-in-errors";
 import { Suspense } from "react";
 import { Metadata } from "next";
 import WeeklySchedule from "@/features/storefront/modules/classes/components/weekly-schedule";
@@ -68,7 +69,7 @@ export async function SchedulePage({ searchParams = {} }: { searchParams?: Recor
     signupsAllowed: process.env.PUBLIC_MEMBER_SIGNUPS_ALLOWED === "true",
     dropInPrice: config?.salesOpen === false ? 0 : config?.dropInPrice ?? 0,
     lateCancelHours: Number(config?.lateCancelHours) || 0,
-    dropInError: param(searchParams.dropInError, 300) || null,
+    dropInError: param(searchParams.dropInError, 300) ? dropInMessage(param(searchParams.dropInError, 300)) : null,
     terms: terms?.acceptanceRequired ? { policyId: terms.policyId, version: terms.version } : null,
     participation,
     bookings: Object.fromEntries(upcoming.filter((booking: any) => booking.classInstance?.id).map((booking: any) => [

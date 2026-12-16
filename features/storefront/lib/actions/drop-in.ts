@@ -1,13 +1,13 @@
 "use server";
 
+import { dropInMessage } from "../drop-in-errors";
 import { gql } from "graphql-request";
 import { redirect } from "next/navigation";
 import { gymClient } from "@/features/storefront/lib/config";
 import { getAuthHeaders } from "@/features/storefront/lib/data/cookies";
 
 function publicMessage(error: unknown) {
-  const raw = (error as any)?.response?.errors?.[0]?.message || (error instanceof Error ? error.message : "");
-  return String(raw || "The drop-in checkout couldn't start. Try again or contact the club.").slice(0, 300);
+  return dropInMessage((error as any)?.response?.errors?.[0]?.message);
 }
 
 /** Starts Stripe Checkout for one drop-in class; the browser is sent to the hosted payment page. */
