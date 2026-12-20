@@ -40,13 +40,16 @@ export default function WeeklySchedule({ scheduleData, truncated = false, loaded
     ? [...days, { key: selectedClass.dateKey, label: "Selected", short: selectedClass.dateLabel, full: selectedClass.dateLabel }]
     : days;
   const requestedDay = params.get("date") || selectedClass?.dateKey;
-  // Without a requested date, open on the first date that has sessions rather than an empty today.
-  const firstWithSessions = allDays.find(item => scheduleData.some(session => session.dateKey === item.key));
-  const day = allDays.find(item => item.key === requestedDay) || firstWithSessions || allDays[0];
   const week = params.get("view") === "week";
   const filters = { q: params.get("q") || "", coach: params.get("coach") || "", format: params.get("format") || "", availability: params.get("availability") || "" };
   // Coach, class and search were applied by the server; open spaces depend on live seats.
   const matched = scheduleData.filter(item => matchesSession(item, { availability: filters.availability }));
+  // Choose a default from the sessions that can actually appear in the list.
+  // Keep an explicit date, even when it has no matches. If none match anywhere,
+  // retain the usual first session day so clearing the filter stays predictable.
+  const candidates = matched.length ? matched : scheduleData;
+  const firstWithSessions = allDays.find(item => candidates.some(session => session.dateKey === item.key));
+  const day = allDays.find(item => item.key === requestedDay) || firstWithSessions || allDays[0];
   const filtering = Boolean(filters.q || filters.coach || filters.format || filters.availability === "open");
   // After a read that stopped early, dates from the last one reached aren't complete.
   const notLoaded = (key: string) => Boolean(loadedThroughKey && key >= loadedThroughKey);
