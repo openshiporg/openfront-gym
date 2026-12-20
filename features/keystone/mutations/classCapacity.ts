@@ -257,7 +257,7 @@ export async function createCapacityControlledBookingInTransaction(transaction: 
     if (!dropIn && !membership) throw new Error("No active membership found");
     if (membership) await assertNoPendingMembershipFreeze(transaction, input.actorOrganizationId, membership.id);
 
-    const participation = await assertParticipationAllowed(transaction, input.actorOrganizationId, member.id, classInstance.date, classInstance.locationId);
+    const participation = await assertParticipationAllowed(transaction, input.actorOrganizationId, member.id, classInstance.date, site?.id);
     const grant = membership ? await ensureMonthlyCreditGrant(transaction, membership, classInstance.date) : null;
     const unlimited = grant ? grant.allowance === -1 : false;
     const currentCredits = grant ? grant.remaining : 0;
@@ -421,7 +421,7 @@ export async function promoteCapacityControlledWaitlistBookingInTransaction(
     include: {
       location: { select: { isActive: true } },
       resource: PHYSICAL_RESOURCE,
-      classSchedule: { select: { maxCapacity: true, startTime: true, endTime: true, isActive: true, location: { select: { isActive: true } }, resource: PHYSICAL_RESOURCE } },
+      classSchedule: { select: { locationId: true, maxCapacity: true, startTime: true, endTime: true, isActive: true, location: { select: { isActive: true } }, resource: PHYSICAL_RESOURCE } },
     },
   });
   if (!classInstance) throw new Error("Class instance not found");
@@ -475,7 +475,7 @@ export async function promoteCapacityControlledWaitlistBookingInTransaction(
     if (!lockedMember) continue;
     try {
       await assertNoPendingMembershipFreeze(transaction, organizationId, lockedMembership.id);
-      await assertParticipationAllowed(transaction, organizationId, candidate.memberId, classInstance.date, classInstance.locationId);
+      await assertParticipationAllowed(transaction, organizationId, candidate.memberId, classInstance.date, classInstance.locationId ?? classInstance.classSchedule.locationId);
       await assertNoMemberServiceConflict(transaction, candidate.memberId, organizationId, classInstance);
       const grant = await ensureMonthlyCreditGrant(transaction, lockedMembership, classInstance.date);
       if (grant.allowance !== -1 && grant.remaining <= 0) {

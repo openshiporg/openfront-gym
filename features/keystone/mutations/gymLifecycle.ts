@@ -365,7 +365,7 @@ export async function markCapacityControlledAttendance(
         const membership = currentMember.user?.membership;
         if (membership?.status !== "active" || !(error instanceof Error) || error.message !== "Service is outside the paid membership period" || debit?.grant?.membershipId !== membership.id || booking.classInstance.date < debit.grant.periodStart || booking.classInstance.date >= debit.grant.periodEnd) throw error;
       }
-      await assertParticipationAllowed(transaction, input.actor.organizationId!, booking.memberId, booking.classInstance.date, booking.classInstance.locationId);
+      await assertParticipationAllowed(transaction, input.actor.organizationId!, booking.memberId, booking.classInstance.date, booking.classInstance.locationId ?? booking.classInstance.classSchedule?.locationId);
     }
     const requestedMinutes = Number(input.minutesLate ?? 0);
     const minutesLate = outcome === "late"
