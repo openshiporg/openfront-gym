@@ -14,11 +14,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export async function ClassesPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ difficulty?: string; duration?: string; q?: string; after?: string }>;
+  searchParams?: Promise<Partial<Record<"difficulty" | "duration" | "q" | "after", string | string[]>>>;
 }) {
   const resolved = searchParams ? await searchParams : undefined;
-  const difficulty = resolved?.difficulty ?? "all";
-  const duration = resolved?.duration ?? "all";
+  // Repeated URL keys are arrays. Use the same scalar values for the form,
+  // filter links and class query instead of serializing arrays as comma lists.
+  const q = typeof resolved?.q === "string" ? resolved.q : undefined;
+  const difficulty = typeof resolved?.difficulty === "string" && resolved.difficulty ? resolved.difficulty : "all";
+  const duration = typeof resolved?.duration === "string" && resolved.duration ? resolved.duration : "all";
 
   return (
     <div className="sf-page">
@@ -30,17 +33,17 @@ export async function ClassesPage({
             <label className="sf-search" style={{ flex: "1 1 16rem" }}>
               <span className="sr-only">Search classes</span>
               <Search aria-hidden="true" />
-              <input name="q" type="search" defaultValue={resolved?.q} placeholder="Search classes" className="sf-input" />
+              <input key={q ?? ""} name="q" type="search" defaultValue={q} placeholder="Search classes" className="sf-input" />
             </label>
             <input type="hidden" name="difficulty" value={difficulty} />
             <input type="hidden" name="duration" value={duration} />
             <button type="submit" className="sf-btn">Search</button>
           </form>
-          <ClassFilters q={resolved?.q} selectedDifficulty={difficulty} selectedDuration={duration} />
+          <ClassFilters q={q} selectedDifficulty={difficulty} selectedDuration={duration} />
         </div>
 
         <div style={{ marginTop: 28 }}>
-          <ClassGrid q={typeof resolved?.q === "string" ? resolved.q : undefined} difficulty={difficulty} duration={duration} after={typeof resolved?.after === "string" ? resolved.after.slice(0, 100) : undefined} />
+          <ClassGrid q={q} difficulty={difficulty} duration={duration} after={typeof resolved?.after === "string" ? resolved.after.slice(0, 100) : undefined} />
         </div>
       </div>
     </div>
