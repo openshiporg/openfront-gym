@@ -16,7 +16,8 @@ import { timesInLabel } from "@/lib/time-zone-label";
 export async function generateMetadata(props: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const params = await props.params;
   const instructor = await getInstructorById(params.id);
-  if (!instructor) return { title: "Coach not found" };
+  if (instructor === undefined) return { title: "Coach profile unavailable" };
+  if (instructor === null) return { title: "Coach not found" };
   return { title: instructor.user.name, description: documentText(instructor.bio) || undefined };
 }
 
@@ -27,7 +28,20 @@ export async function InstructorDetailPage(props: { params: Promise<{ id: string
     getUpcomingClassOccurrences({ days: 14, instructorId: params.id, limit: 8 }),
     getStorefrontConfig(),
   ]);
-  if (!instructor) notFound();
+  if (instructor === null) notFound();
+  if (instructor === undefined) {
+    return (
+      <div className="sf-page">
+        <div className="sf-wrap sf-stack">
+          <Crumb href="/instructors">Coaches</Crumb>
+          <h1 className="sf-h1">Coach profile unavailable</h1>
+          <div className="sf-actions">
+            <a href={`/instructors/${encodeURIComponent(params.id)}`} className="sf-btn" data-variant="accent">Try again</a>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const bio = documentText(instructor.bio);
   const specialties = Array.isArray(instructor.specialties) ? instructor.specialties : [];
