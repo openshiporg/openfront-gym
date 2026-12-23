@@ -17,6 +17,7 @@ import {
   inviteMemberAction,
   type InviteMemberState,
 } from "../actions/members";
+import styles from "./member-surface.module.css";
 
 const initialState: InviteMemberState = {
   status: "idle",
@@ -35,7 +36,7 @@ export function MemberInviteForm() {
           <MailPlus aria-hidden /> Invite member
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className={`${styles.scope} max-h-dvh overflow-y-auto sm:max-w-lg`}>
         <DialogHeader>
           <DialogTitle>Invite a member</DialogTitle>
           <DialogDescription>

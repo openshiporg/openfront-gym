@@ -1,0 +1,48 @@
+/*
+ * Member-only palette adapted from Loopo tokens/loopo.css at 191a4bc (MIT, see ../Loopo-LICENSE).
+ * It remaps the platform's own variables inside member surfaces, so shared controls follow it
+ * and nothing outside changes. Menus and dialogs render in a portal and need the class too.
+ * Muted text is darker than Loopo's #747474, which falls just under 4.5:1 on the header band.
+ */
+.scope {
+  --background: #ffffff;
+  --foreground: #202020;
+  --card: #ffffff;
+  --card-foreground: #202020;
+  --popover: #ffffff;
+  --popover-foreground: #202020;
+  --primary: #2d2d2d;
+  --primary-foreground: #ffffff;
+  --muted: #f4f4f5;
+  --muted-foreground: #696969;
+  --accent: #f4f4f5;
+  --accent-foreground: #202020;
+  --border: #ececec;
+  --input: #e1e1e1;
+  --ring: #fd4b23;
+  --member-accent-soft: #fff1ed;
+  --member-accent-text: #c2361a;
+  --member-danger-text: #c4282e;
+  color: var(--foreground);
+}
+
+:global(.dark) .scope {
+  --background: #161616;
+  --foreground: #ededed;
+  --card: #161616;
+  --card-foreground: #ededed;
+  --popover: #1c1c1c;
+  --popover-foreground: #ededed;
+  --primary: #4a4a4a;
+  --primary-foreground: #ffffff;
+  --muted: #1f1f1f;
+  --muted-foreground: #999999;
+  --accent: #262626;
+  --accent-foreground: #ededed;
+  --border: #262626;
+  --input: #333333;
+  --ring: #d63f1c;
+  --member-accent-soft: #3d1f18;
+  --member-accent-text: #f99b86;
+  --member-danger-text: #f87171;
+}

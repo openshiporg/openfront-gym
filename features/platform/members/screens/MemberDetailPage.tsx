@@ -21,6 +21,7 @@ import { requirePeopleManager } from "@/features/platform/lib/current-user";
 import { formatMinorUnits } from "@/features/platform/lib/currency";
 import { timeZoneLabel } from "@/lib/time-zone-label";
 import { MemberBookClassForm } from "../components/MemberBookClassForm";
+import styles from "../components/member-surface.module.css";
 
 type Booking = { id: string; status: string; bookedAt: string | null; sessionId: string | null; className: string; startsAt: string | null; sessionCancelled: boolean };
 type Detail = {
@@ -51,13 +52,13 @@ function formatter(timeZone: string, options: Intl.DateTimeFormatOptions) {
 }
 
 function Rows({ empty, children }: { empty: string; children: React.ReactNode[] }) {
-  if (!children.length) return <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">{empty}</p>;
+  if (!children.length) return <p className="px-4 py-3 text-sm text-muted-foreground sm:px-5">{empty}</p>;
   return <ul className="divide-y">{children}</ul>;
 }
 
 function Row({ title, detail, pill, href }: { title: string; detail: string; pill: React.ReactNode; href?: string }) {
   return (
-    <li className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 sm:px-5">
+    <li className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 transition-colors hover:bg-muted/50 sm:px-5">
       <div className="min-w-0">
         {href ? (
           <Link href={href} className="block truncate text-sm font-medium text-foreground underline-offset-4 hover:underline">{title}</Link>
@@ -90,8 +91,8 @@ export default async function MemberDetailPage({ id }: { id: string }) {
 
   if (!response.success) {
     return (
-      <PageContainer title="Member" header={<PlatformHeader title="Member" actions={back} />} breadcrumbs={breadcrumbs}>
-        <PlatformBody>
+      <PageContainer title="Member" header={<div className={styles.scope}><PlatformHeader title="Member" actions={back} /></div>} breadcrumbs={breadcrumbs}>
+        <PlatformBody className={styles.scope}>
           <Notice tone="danger" title="This member could not be loaded" action={<Button asChild size="sm" variant="outline"><Link href={`/dashboard/platform/members/${encodeURIComponent(id)}`}>Try again</Link></Button>}>
             Nothing was changed. Their plan, bookings and visits are unknown until the page loads.
           </Notice>
@@ -157,13 +158,14 @@ export default async function MemberDetailPage({ id }: { id: string }) {
   );
 
   return (
-    <PageContainer title={name} header={header} breadcrumbs={breadcrumbs}>
-      <PlatformBody>
+    <PageContainer title={name} header={<div className={styles.scope}>{header}</div>} breadcrumbs={breadcrumbs}>
+      <PlatformBody className={`${styles.scope} space-y-4`}>
         {member.status === "suspended" ? (
           <Notice tone="warning" title="This account is suspended">The member cannot book or check in until the account is reactivated from the Members list.</Notice>
         ) : null}
         <SplitLayout
           asideWidth="narrow"
+          className="gap-4 [&>div]:space-y-4"
           main={
             <>
               <Panel>
@@ -173,7 +175,15 @@ export default async function MemberDetailPage({ id }: { id: string }) {
               {canBook ? (
                 <Panel>
                   <PanelHeader icon={CalendarCheck} title="Book into a class" description="Uses the member's plan credits, or the class waitlist when it is full." />
-                  <MemberBookClassForm memberId={member.id} sessions={bookableSessions} />
+                  {bookable?.success ? (
+                    <MemberBookClassForm memberId={member.id} sessions={bookableSessions} />
+                  ) : (
+                    <PanelBody>
+                      <Notice tone="danger" title="Upcoming classes could not be loaded" action={<Button asChild size="sm" variant="outline"><Link href={`/dashboard/platform/members/${encodeURIComponent(id)}`}>Try again</Link></Button>}>
+                        Booking is unavailable until the class list loads.
+                      </Notice>
+                    </PanelBody>
+                  )}
                 </Panel>
               ) : null}
               <Panel>

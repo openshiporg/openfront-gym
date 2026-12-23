@@ -1,17 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, MoreHorizontal, SearchX, Users } from "lucide-react";
+import { ArrowUpRight, SearchX, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { EmptyBlock, Initials, StatusPill, type Tone } from "@/features/platform/components/platform-ui";
+import { MemberActionsMenu, type SetMemberStatus } from "../components/MemberActionsMenu";
 
 export type MemberStatus = "active" | "suspended" | "cancelled";
 export interface MemberSummary {
@@ -25,7 +18,7 @@ export interface MemberSummary {
 interface Props {
   members: MemberSummary[];
   viewProfileBasePath: string;
-  suspendMember: (formData: FormData) => Promise<void>;
+  setMemberStatus: SetMemberStatus;
   /** Current people-management capability: account actions are offered only with it. */
   canManagePeople?: boolean;
   hasFilters?: boolean;
@@ -58,7 +51,7 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
 const columns = "lg:grid-cols-[minmax(0,2.2fr)_7.5rem_minmax(0,1.3fr)_8.5rem_7.5rem_6.5rem]";
 
 // Staff never issue or see password links: members recover their own account with Forgot password.
-export default function MemberDirectoryClient({ members, viewProfileBasePath, suspendMember, canManagePeople = false, hasFilters = false, resetHref, timeZone = "UTC" }: Props) {
+export default function MemberDirectoryClient({ members, viewProfileBasePath, setMemberStatus, canManagePeople = false, hasFilters = false, resetHref, timeZone = "UTC" }: Props) {
   if (!members.length) {
     return hasFilters ? (
       <EmptyBlock
@@ -77,8 +70,8 @@ export default function MemberDirectoryClient({ members, viewProfileBasePath, su
   }
 
   return (
-    <div role="table" aria-label="Members" className="min-w-0">
-      <div role="row" className={`hidden gap-4 border-b bg-muted/40 px-4 py-2 text-xs font-medium uppercase tracking-wider text-muted-foreground lg:grid ${columns}`}>
+    <div role="table" aria-label="Members" className="min-w-0 p-2">
+      <div role="row" className={`hidden gap-4 rounded-md bg-muted/60 px-2 py-2 text-xs font-medium text-muted-foreground lg:grid ${columns}`}>
         <span role="columnheader">Member</span>
         <span role="columnheader">Status</span>
         <span role="columnheader">Plan</span>
@@ -86,7 +79,7 @@ export default function MemberDirectoryClient({ members, viewProfileBasePath, su
         <span role="columnheader">Last visit</span>
         <span role="columnheader" className="text-right"><span className="sr-only">Actions</span></span>
       </div>
-      <div className="divide-y">
+      <div role="rowgroup" className="divide-y">
         {members.map((member) => {
           const status = member.status ?? "active";
           const canClose = !member.membershipTier && (member.bookingsCount ?? 0) === 0 && (member.paymentsCount ?? 0) === 0 && (member.checkInsCount ?? 0) === 0;
@@ -94,9 +87,9 @@ export default function MemberDirectoryClient({ members, viewProfileBasePath, su
           const lastVisit = formatDate(member.lastCheckIn, timeZone);
           const profileHref = `${viewProfileBasePath}/${member.id}`;
           return (
-            <div key={member.id} role="row" className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-muted/30 lg:gap-y-0 ${columns}`}>
+            <div key={member.id} role="row" className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-2 py-2.5 transition-colors hover:bg-muted/50 lg:gap-y-0 ${columns}`}>
               <div role="cell" className="flex min-w-0 items-center gap-3">
-                <Initials name={member.name} />
+                <Initials name={member.name} className="bg-[var(--member-accent-soft)] text-[var(--member-accent-text)]" />
                 <div className="min-w-0">
                   <Link href={profileHref} className="block truncate text-sm font-medium text-foreground underline-offset-4 hover:underline">
                     {member.name}
@@ -136,24 +129,14 @@ export default function MemberDirectoryClient({ members, viewProfileBasePath, su
                   <Button asChild size="sm" variant="ghost" className="hidden xl:inline-flex">
                     <Link href={profileHref}>Open <ArrowUpRight aria-hidden /></Link>
                   </Button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button size="icon" variant="ghost" className="size-8" aria-label={`Actions for ${member.name}`}>
-                        <MoreHorizontal className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-56">
-                      <DropdownMenuLabel className="truncate">{member.name}</DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem asChild><Link href={profileHref}>Open profile</Link></DropdownMenuItem>
-                      <DropdownMenuItem asChild><a href={`mailto:${member.email}`}>Send email</a></DropdownMenuItem>
-                      {status !== "cancelled" && canManagePeople ? <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem asChild><form action={suspendMember}><input type="hidden" name="memberId" value={member.id} /><input type="hidden" name="status" value={status === "suspended" ? "active" : "suspended"} /><button type="submit" className="w-full text-left">{status === "suspended" ? "Reactivate account" : "Suspend account"}</button></form></DropdownMenuItem>
-                        {canClose ? <DropdownMenuItem asChild><form action={suspendMember} onSubmit={(event) => { if (!window.confirm("Close this incomplete account? This is allowed only when no operational history exists and cannot be reversed here.")) event.preventDefault() }}><input type="hidden" name="memberId" value={member.id} /><input type="hidden" name="status" value="cancelled" /><button type="submit" className="w-full text-left text-destructive">Close incomplete account</button></form></DropdownMenuItem> : null}
-                      </> : null}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <MemberActionsMenu
+                    member={member}
+                    profileHref={profileHref}
+                    status={status}
+                    canChangeStatus={canManagePeople}
+                    canClose={canClose}
+                    setMemberStatus={setMemberStatus}
+                  />
                 </div>
               </div>
             </div>

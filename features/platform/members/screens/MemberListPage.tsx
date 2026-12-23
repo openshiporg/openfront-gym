@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
-import { gymGraphql as keystoneClient } from "@/features/platform/lib/gym-graphql";
+import { gymGraphql as keystoneClient, gymGraphqlVerifiedMutation } from "@/features/platform/lib/gym-graphql";
 import { Button } from "@/components/ui/button";
 import { PageContainer } from "@/features/dashboard/components/PageContainer";
 import {
@@ -14,7 +14,10 @@ import {
   SearchField,
   SegmentedLinks,
 } from "@/features/platform/components/platform-ui";
+import { staffActionError } from "@/features/platform/lib/action-error";
+import type { MemberStatusResult } from "../components/MemberActionsMenu";
 import { MemberInviteForm } from "../components/MemberInviteForm";
+import styles from "../components/member-surface.module.css";
 import { requirePeopleManager } from "@/features/platform/lib/current-user";
 import { resolveGymTimeZone } from "@/lib/timezone";
 import { normalizeDashboardListPagination } from "@/lib/list-pagination";
@@ -68,12 +71,31 @@ function buildSearchString(params: URLSearchParams, updates: Record<string, stri
   return next.toString();
 }
 
-async function suspendMember(formData: FormData) {
+/** Rules setMemberAccountStatus enforces before it writes. Any other failure may have changed the account. */
+const statusRefusals = [
+  /^This organization is suspended\. New activity is paused; sign-in, history and payment reconciliation remain available\.$/,
+  /^Organization session required$/,
+  /^Actor organization mismatch$/,
+  /^Member management permission required$/,
+  /^Member account status must be active, suspended, or cancelled$/,
+  /^Member was not found in this organization$/,
+  /^A cancelled member account cannot be reactivated from this workflow$/,
+  /^Only an incomplete member with no operational or billing history can be closed$/,
+  /^Unknown member account status: .+$/,
+  /^Invalid member account status transition: .+ -> .+$/,
+];
+
+function isStatusRefusal(errors?: Array<{ message?: string } | null> | null) {
+  return Boolean(errors?.length) && errors!.every((entry) => statusRefusals.some((rule) => rule.test(entry?.message?.trim() ?? "")));
+}
+
+/** Returns failures instead of throwing, and claims a change only when the server returns this member with this status. */
+async function setMemberStatus(formData: FormData): Promise<MemberStatusResult> {
   "use server";
 
   const memberId = formData.get("memberId")?.toString();
   const status = formData.get("status")?.toString();
-  if (!memberId || !["active", "suspended", "cancelled"].includes(status || "")) return;
+  if (!memberId || !["active", "suspended", "cancelled"].includes(status || "")) return { outcome: "refused", error: "Choose a member and a valid account status." };
 
   const mutation = `
     mutation SetMemberAccountStatus($id: ID!, $status: String!) {
@@ -81,9 +103,17 @@ async function suspendMember(formData: FormData) {
     }
   `;
 
-  const response = await keystoneClient(mutation, { id: memberId, status });
-  if (!response.success) throw new Error(response.error);
+  const response = await gymGraphqlVerifiedMutation<{ setMemberAccountStatus: { id: string; status: string } | null }>("setMemberAccountStatus", mutation, { id: memberId, status });
+  if (!response.success) {
+    return isStatusRefusal(response.errors)
+      ? { outcome: "refused", error: staffActionError(response, "The account status was not changed.") }
+      : { outcome: "uncertain" };
+  }
   revalidatePath("/dashboard/platform/members");
+  revalidatePath(`/dashboard/platform/members/${memberId}`);
+  const updated = response.data.setMemberAccountStatus;
+  if (updated?.id !== memberId || updated.status !== status) return { outcome: "uncertain" };
+  return { outcome: "changed" };
 }
 
 export default async function MemberListPage({
@@ -202,14 +232,13 @@ export default async function MemberListPage({
   const breadcrumbs = [{ type: "link" as const, label: "Dashboard", href: "/dashboard" }, { type: "page" as const, label: "Platform" }, { type: "page" as const, label: "Members" }];
 
   return (
-    <PageContainer title="Members" header={header} breadcrumbs={breadcrumbs}>
-      <PlatformBody>
-
+    <PageContainer title="Members" header={<div className={styles.scope}>{header}</div>} breadcrumbs={breadcrumbs}>
+      <PlatformBody className={`${styles.scope} space-y-4`}>
         {joinDates.error ? <Notice tone="warning">{joinDates.error}</Notice> : null}
         {error ? <Notice tone="danger">{error}</Notice> : null}
 
         <Panel>
-          <div className="flex flex-col gap-3 border-b p-3 sm:px-4">
+          <div className="flex flex-col gap-3 border-b p-3">
             <SegmentedLinks
               label="Filter by account status"
               items={[
@@ -264,7 +293,7 @@ export default async function MemberListPage({
               <MemberListPageClient
                 members={members}
                 viewProfileBasePath="/dashboard/platform/members"
-                suspendMember={suspendMember}
+                setMemberStatus={setMemberStatus}
                 canManagePeople={canManagePeople}
                 hasFilters={hasFilters}
                 resetHref={basePath}

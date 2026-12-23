@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { gymGraphql as keystoneClient } from "@/features/platform/lib/gym-graphql";
+import { gymGraphql as keystoneClient, gymGraphqlVerifiedMutation } from "@/features/platform/lib/gym-graphql";
 import { staffActionError } from "@/features/platform/lib/action-error";
 import { mailDeliveryEnabled } from "@/features/keystone/lib/mail";
 
@@ -81,22 +81,71 @@ export async function inviteMemberAction(
       };
 }
 
-export type BookMemberState = { status: "idle" | "booked" | "waitlist" | "error"; message: string | null };
+/** `error` is a known refusal that booked nothing; `uncertain` must be checked before booking again. */
+export type BookMemberState = { status: "idle" | "booked" | "waitlist" | "error" | "uncertain"; message: string | null };
+
+/** Rules enforced before bookClass runs or inside its transaction, so nothing is saved. Any other failure may have booked the member. */
+const bookingRefusals = new Set([
+  "This organization is suspended. New activity is paused; sign-in, history and payment reconciliation remain available.",
+  "Organization session required",
+  "Actor organization mismatch",
+  "Class instance not found",
+  "Class is not in the actor's organization",
+  "Class has been cancelled",
+  "Past classes cannot be booked",
+  "This class is no longer offered",
+  "This class's location is closed for new bookings",
+  "This class's room is closed for new bookings",
+  "Member not found",
+  "Member is not in the actor's organization",
+  "Member is not linked to a user account",
+  "Member account is not active",
+  "You cannot manage bookings for another member",
+  "Member already has an active booking for this class instance",
+  "No active membership found",
+  "Membership is not active",
+  "Membership is frozen for this service date",
+  "Membership freeze is being finalized; participation is temporarily unavailable",
+  "Membership credit allowance requires review",
+  "Membership concurrent booking limit reached",
+  "Service is outside the paid membership period",
+  "No class credits remaining",
+  "No class credits remaining for this service month",
+  "Participation is unavailable during an active facility closure",
+  "Adult age verification is required before participation",
+  "Current waiver verification is required before participation",
+  "Member has an overlapping training appointment",
+  "Member has an overlapping class",
+  "Member service calendar requires review",
+  "Member booking has no service occurrence; review required",
+  "This organization is not accepting new activity",
+]);
+
+function isBookingRefusal(errors?: Array<{ message?: string } | null> | null) {
+  return Boolean(errors?.length) && errors!.every((entry) => bookingRefusals.has(entry?.message?.trim() ?? ""));
+}
 
 /** Staff book a member into a class from the member's page; the same capacity, credit and waiver rules apply as when the member books. */
 export async function bookMemberIntoClassAction(_previous: BookMemberState, formData: FormData): Promise<BookMemberState> {
   const memberId = String(formData.get("memberId") ?? "");
   const classInstanceId = String(formData.get("classInstanceId") ?? "");
   if (!memberId || !classInstanceId) return { status: "error", message: "Choose a class first." };
-  const result = await keystoneClient<{ bookClass: { booking: { status: string } | null } }>(`
+  const result = await gymGraphqlVerifiedMutation<{ bookClass: { booking: { id: string; status: string } | null } | null }>("bookClass", `
     mutation StaffBookClass($classInstanceId: ID!, $memberId: ID!) {
       bookClass(classInstanceId: $classInstanceId, memberId: $memberId) { booking { id status } }
     }
   `, { classInstanceId, memberId });
-  if (!result.success) return { status: "error", message: staffActionError(result, "The booking could not be made. Nothing was changed.") };
+  if (!result.success) {
+    return isBookingRefusal(result.errors)
+      ? { status: "error", message: staffActionError(result, "The booking could not be made. Nothing was changed.") }
+      : { status: "uncertain", message: null };
+  }
   revalidatePath(`/dashboard/platform/members/${memberId}`);
   revalidatePath(`/dashboard/platform/rosters/${classInstanceId}`);
-  return result.data.bookClass.booking?.status === "waitlist"
-    ? { status: "waitlist", message: "The class is full, so the member is on its waitlist." }
-    : { status: "booked", message: "Booked. It shows under Upcoming bookings." };
+  const booking = result.data.bookClass?.booking;
+  if (booking?.id?.trim()) {
+    if (booking.status === "waitlist") return { status: "waitlist", message: "The class is full, so the member is on its waitlist." };
+    if (booking.status === "confirmed") return { status: "booked", message: "Booked. It shows under Upcoming bookings." };
+  }
+  return { status: "uncertain", message: null };
 }
