@@ -128,7 +128,7 @@ export async function RosterListPage({ searchParams }: { searchParams?: Promise<
               </label>
               <label className="grid gap-1 text-xs text-muted-foreground">
                 Order
-                <NativeSelect name="sort" defaultValue={sort}>
+                <NativeSelect key={sort} name="sort" defaultValue={sort}>
                   <option value="soonest">Soonest first</option>
                   <option value="latest">Latest first</option>
                   <option value="fullest">Fullest first</option>
