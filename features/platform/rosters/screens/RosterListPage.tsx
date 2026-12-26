@@ -57,6 +57,9 @@ export async function RosterListPage({ searchParams }: { searchParams?: Promise<
     return rosterHref(ROSTERS_PATH, rosterListSearch({ q, state, sort, from, to, skip: 0, ...next }));
   };
   const hasFilters = Boolean(q || state !== "all" || from || to);
+  // Without a From date the queue starts 24 hours ago, so an earlier To date leaves out the sessions it asks for.
+  // The server refuses the range once that whole day is older than that.
+  const needsFrom = Boolean(to && !from && (result.ok ? to < rosterDayKey(new Date(now).toISOString(), page?.timeZone) : /end date must be on or after/i.test(result.error)));
   const total: number = page?.total ?? 0;
   const pageSize: number = page?.pageSize ?? 25;
 
@@ -87,7 +90,7 @@ export async function RosterListPage({ searchParams }: { searchParams?: Promise<
   return (
     <PageContainer title="Rosters" header={header} breadcrumbs={breadcrumbs}>
       <PlatformBody>
-        {!result.ok ? <Notice tone="danger" title="Rosters not loaded">{result.error}</Notice> : null}
+        {!result.ok && !needsFrom ? <Notice tone="danger" title="Rosters not loaded">{result.error}</Notice> : null}
         {page?.scanLimited ? (
           <Notice tone="warning">More than 50,000 upcoming sessions match, so Full, Upcoming and Fullest first can’t be counted completely. Narrow the dates to see exact results.</Notice>
         ) : null}
@@ -128,7 +131,19 @@ export async function RosterListPage({ searchParams }: { searchParams?: Promise<
             <p className="text-xs text-muted-foreground">{from ? "" : "Without a start date the queue begins 24 hours ago. "}Dates use the gym&apos;s time zone{page?.timeZone ? ` (${timeZoneLabel(page.timeZone, { city: true })})` : ""}.</p>
           </div>
 
-          {!result.ok ? null : sessions.length === 0 ? (
+          {needsFrom && sessions.length === 0 ? (
+            <EmptyBlock
+              icon={SearchX}
+              title="Add a From date to see earlier sessions"
+              description="Without one, the list starts 24 hours ago and leaves out anything before that."
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button asChild variant="outline" size="sm"><Link href={hrefFor({ from: to })}>Show {formatRosterDayHeading(`${to}T12:00:00Z`, "UTC", 0)}</Link></Button>
+                  <Button asChild variant="outline" size="sm"><Link href={ROSTERS_PATH}>Clear filters</Link></Button>
+                </div>
+              }
+            />
+          ) : !result.ok ? null : sessions.length === 0 ? (
             !hasFilters && skip === 0 ? (
               <EmptyBlock
                 icon={CalendarX2}
