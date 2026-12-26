@@ -158,6 +158,9 @@ function pageNumber(value: string | string[] | undefined) {
   return Number.isSafeInteger(number) && number > 0 ? Math.min(number, 1_000_000) : 0;
 }
 
+/** Up to three pagers share this page, so each link's name says which bookings it moves. */
+const PAGER_NAMES = { cs: "confirmed bookings", os: "other bookings", ws: "waitlist" };
+
 function GroupPager({ id, group, page, params }: { id: string; group: "cs" | "ws" | "os"; page?: { total: number; skip: number; pageSize: number; rows: any[] }; params: Record<string, string | string[] | undefined> }) {
   if (!page || page.total <= page.pageSize) return null;
   const href = (skip: number) => {
@@ -167,9 +170,9 @@ function GroupPager({ id, group, page, params }: { id: string; group: "cs" | "ws
   };
   return (
     <div className="flex items-center justify-between border-t px-4 py-2 text-xs sm:px-5">
-      {page.skip > 0 ? <Link className="underline" href={href(Math.max(0, page.skip - page.pageSize))}>Previous</Link> : <span />}
+      {page.skip > 0 ? <Link className="underline" aria-label={`Previous page, ${PAGER_NAMES[group]}`} href={href(Math.max(0, page.skip - page.pageSize))}>Previous</Link> : <span />}
       <span className="text-muted-foreground tabular-nums">{page.skip + 1}–{page.skip + page.rows.length} of {page.total}</span>
-      {page.total > page.skip + page.rows.length ? <Link className="underline" href={href(page.skip + page.pageSize)}>Next</Link> : <span />}
+      {page.total > page.skip + page.rows.length ? <Link className="underline" aria-label={`Next page, ${PAGER_NAMES[group]}`} href={href(page.skip + page.pageSize)}>Next</Link> : <span />}
     </div>
   );
 }
