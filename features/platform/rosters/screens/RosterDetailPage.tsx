@@ -25,6 +25,7 @@ import {
 } from "@/features/platform/components/platform-ui";
 import { requireDashboardRole } from "@/features/platform/lib/current-user";
 import { CancelPastBookingDialog } from "../components/CancelPastBookingDialog";
+import { RefreshAtStart } from "../components/RefreshAtStart";
 import {
   getRosterDetail,
   markRosterAttendance,
@@ -201,7 +202,8 @@ export async function RosterDetailPage({ id, searchParams = {} }: { id: string; 
   const availableSpots = Math.max(capacity - confirmedTotal, 0);
   // Server render needs the current instant to gate attendance controls.
   // eslint-disable-next-line react-hooks/purity -- intentional server-time eligibility boundary
-  const sessionStarted = new Date(session.date).getTime() <= Date.now();
+  const msUntilStart = new Date(session.date).getTime() - Date.now();
+  const sessionStarted = msUntilStart <= 0;
   // A cancelled session keeps its attendance evidence read-only.
   const attendanceOpen = sessionStarted && !session.isCancelled;
   const locationLabel = session.effectiveLocation ? [session.effectiveLocation.name, session.effectiveLocation.address].filter(Boolean).join(" · ") : "Location unassigned";
@@ -272,6 +274,7 @@ export async function RosterDetailPage({ id, searchParams = {} }: { id: string; 
           </Notice>
         ) : null}
 
+        {msUntilStart > 0 && !session.isCancelled ? <RefreshAtStart startsAt={session.date} msUntilStart={msUntilStart} /> : null}
 
         <SplitLayout
           asideWidth="narrow"
