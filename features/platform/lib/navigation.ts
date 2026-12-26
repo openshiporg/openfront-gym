@@ -16,6 +16,7 @@ import {
   KeyRound,
   ClipboardList
 } from 'lucide-react';
+import { canOpenPlatformPage } from '../../dashboard/lib/sidebarAccess';
 
 export interface PlatformNavItem {
   title: string;
@@ -154,18 +155,21 @@ export function getPlatformNavItemsWithBasePath(basePath: string, user?: any) {
   const canManageAll = user?.role?.canManageAllRecords;
   const canCheckIn = canManageAll || user?.role?.canManageCheckIns || user?.role?.canManageFacilities;
   const canViewReports = user?.role?.canViewReports;
+  // The sidebar's own rule for these two pages, so Home never hides a page the role can already open.
+  const canOpenRetail = canOpenPlatformPage('retail', user?.role ?? {});
+  const canOpenRosters = canOpenPlatformPage('rosters', user?.role ?? {});
 
   return platformNavItems
     .filter(item => {
-      if (item.title === 'Retail' && !canManageAll) return false;
+      if (item.title === 'Retail' && !canOpenRetail) return false;
       if (item.title === 'Contact imports' && !canManageAll && !user?.role?.canManagePeople) return false;
       if (item.title === 'Operations follow-up' && !canManageAll) return false;
       if (item.title === 'Messages' && !canManageAll && !user?.role?.canManageCommunications) return false;
       if (item.title === 'Check-in' && !canCheckIn) return false;
       // Filter logic
       if (isInstructor && !canManageAll) {
-        // Instructors see scheduling, plus check-in only when explicitly authorized.
-        return item.title === 'Scheduling' || (item.title === 'Check-in' && Boolean(canCheckIn));
+        // Instructors see scheduling and rosters, plus check-in and retail only when explicitly authorized.
+        return item.title === 'Scheduling' || (item.title === 'Rosters' && canOpenRosters) || (item.title === 'Check-in' && Boolean(canCheckIn)) || (item.title === 'Retail' && canOpenRetail);
       }
       if (item.title === 'Reports' && !canViewReports && !canManageAll) {
         return false;
