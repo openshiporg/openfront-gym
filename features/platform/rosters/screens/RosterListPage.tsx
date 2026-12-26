@@ -161,6 +161,8 @@ export async function RosterListPage({ searchParams }: { searchParams?: Promise<
                       const instructor = session.instructor?.user?.name ?? session.classSchedule?.instructor?.user?.name;
                       // The roster keeps this view in its URL so its way back returns here.
                       const href = rosterHref(`${ROSTERS_PATH}/${session.id}`, rosterListSearch({ q, state, sort, from, to, skip }));
+                      // Classes repeat, so the link's name adds the day, time and place shown around it.
+                      const linkName = [session.classSchedule?.name ?? "Class", formatRosterDayHeading(session.date, session.gymTimezone, now), formatRosterTime(session.date, session.gymTimezone), session.effectiveLocation?.name ?? "Location unassigned"].join(", ");
                       return (
                         <li key={session.id} className="group relative grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 gap-y-2 px-4 py-3.5 transition-colors hover:bg-muted/30 focus-within:bg-muted/30 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring sm:px-5 md:grid-cols-[4.5rem_minmax(0,1fr)_11rem_6rem_auto] md:items-center">
                           <div className="tabular-nums">
@@ -171,7 +173,7 @@ export async function RosterListPage({ searchParams }: { searchParams?: Promise<
                           </div>
                           <div className="min-w-0">
                             <div className="flex min-w-0 flex-wrap items-center gap-2">
-                              <Link href={href} className="truncate rounded-sm text-sm font-semibold text-foreground outline-none after:absolute after:inset-0 focus-visible:underline">
+                              <Link href={href} aria-label={linkName} className="truncate rounded-sm text-sm font-semibold text-foreground outline-none after:absolute after:inset-0 focus-visible:underline">
                                 {session.classSchedule?.name ?? "Class"}
                               </Link>
                               <StatusPill tone={stateMeta[sessionState].tone}>{stateMeta[sessionState].label}</StatusPill>
