@@ -69,6 +69,11 @@ export async function RosterListPage({ searchParams }: { searchParams?: Promise<
     else groups.push({ key, heading: sort === "fullest" ? "Fullest first" : formatRosterDayHeading(session.date, session.gymTimezone, now), sessions: [session] });
   }
 
+  // The list runs in order, so only a page's first and last groups can continue on another page.
+  const hasPrevious = skip > 0;
+  const hasNext = total > skip + sessions.length;
+  const mayContinue = (index: number) => (hasPrevious && index === 0) || (hasNext && index === groups.length - 1);
+
   const header = (
     <PlatformHeader
       eyebrow="Class operations"
@@ -141,11 +146,11 @@ export async function RosterListPage({ searchParams }: { searchParams?: Promise<
             )
           ) : (
             <div>
-              {groups.map((group) => (
+              {groups.map((group, index) => (
                 <section key={group.key} aria-label={group.heading}>
                   <h2 className="flex items-center justify-between border-b bg-muted/50 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:px-5">
                     <span>{group.heading}</span>
-                    <span className="font-medium normal-case tracking-normal tabular-nums">{group.sessions.length} session{group.sessions.length === 1 ? "" : "s"}</span>
+                    <span className="font-medium normal-case tracking-normal tabular-nums">{group.sessions.length} session{group.sessions.length === 1 ? "" : "s"}{mayContinue(index) ? " on this page" : ""}</span>
                   </h2>
                   <ul className="divide-y">
                     {group.sessions.map((session: any) => {
@@ -194,12 +199,12 @@ export async function RosterListPage({ searchParams }: { searchParams?: Promise<
               ))}
             </div>
           )}
-          {result.ok && (skip > 0 || total > skip + sessions.length) ? (
+          {result.ok && (hasPrevious || hasNext) ? (
             <PaginationBar
               className="border-t px-4 py-3 sm:px-5"
               summary={total ? `Showing ${skip + 1}–${skip + sessions.length} of ${total}` : "Showing 0–0 of 0"}
-              previousHref={skip > 0 ? hrefFor({ skip: Math.max(0, skip - pageSize) }) : null}
-              nextHref={total > skip + sessions.length ? hrefFor({ skip: skip + pageSize }) : null}
+              previousHref={hasPrevious ? hrefFor({ skip: Math.max(0, skip - pageSize) }) : null}
+              nextHref={hasNext ? hrefFor({ skip: skip + pageSize }) : null}
             />
           ) : null}
         </Panel>
