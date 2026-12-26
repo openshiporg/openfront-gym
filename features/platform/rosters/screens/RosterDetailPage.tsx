@@ -31,6 +31,7 @@ import {
   undoRosterAttendance,
   promoteWaitlistBooking,
 } from "../actions/rosters";
+import { ROSTERS_PATH, rosterHref, rosterListSearch, rosterListState } from "../list-state";
 import {
   formatRosterAuditDateTime,
   formatRosterOccurrenceDateTime,
@@ -159,9 +160,9 @@ function pageNumber(value: string | string[] | undefined) {
 function GroupPager({ id, group, page, params }: { id: string; group: "cs" | "ws" | "os"; page?: { total: number; skip: number; pageSize: number; rows: any[] }; params: Record<string, string | string[] | undefined> }) {
   if (!page || page.total <= page.pageSize) return null;
   const href = (skip: number) => {
-    const search = new URLSearchParams();
+    const search = rosterListSearch(rosterListState(params));
     for (const key of ["cs", "ws", "os"]) { const value = key === group ? skip : pageNumber(params[key]); if (value) search.set(key, String(value)); }
-    return `/dashboard/platform/rosters/${encodeURIComponent(id)}${search.size ? `?${search}` : ""}`;
+    return rosterHref(`${ROSTERS_PATH}/${encodeURIComponent(id)}`, search);
   };
   return (
     <div className="flex items-center justify-between border-t px-4 py-2 text-xs sm:px-5">
@@ -211,6 +212,9 @@ export async function RosterDetailPage({ id, searchParams = {} }: { id: string; 
       ? { label: "Live / past start", tone: "warning" }
       : { label: "Upcoming", tone: "info" };
 
+  // Back to the list view this roster was opened from; only the list's own filters are read from the URL.
+  const listHref = rosterHref(ROSTERS_PATH, rosterListSearch(rosterListState(searchParams)));
+
   const header = (
     <PlatformHeader
       eyebrow="Session roster"
@@ -230,7 +234,7 @@ export async function RosterDetailPage({ id, searchParams = {} }: { id: string; 
       }
       actions={
         <Button asChild variant="outline" size="sm">
-          <Link href="/dashboard/platform/rosters">
+          <Link href={listHref}>
             <ArrowLeft aria-hidden /> All rosters
           </Link>
         </Button>
@@ -241,7 +245,7 @@ export async function RosterDetailPage({ id, searchParams = {} }: { id: string; 
   const breadcrumbs = [
     { type: "link" as const, label: "Dashboard", href: "/dashboard" },
     { type: "page" as const, label: "Platform" },
-    { type: "link" as const, label: "Rosters", href: "/dashboard/platform/rosters" },
+    { type: "link" as const, label: "Rosters", href: listHref },
     { type: "page" as const, label: session.classSchedule?.name ?? "Roster" },
   ];
 

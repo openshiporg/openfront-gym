@@ -17,16 +17,15 @@ import {
   StatusPill,
   type Tone,
 } from "@/features/platform/components/platform-ui";
-import { dateParam, enumParam, firstParam, pageParam, type SearchParamValue } from "@/features/platform/lib/search-params";
+import type { SearchParamValue } from "@/features/platform/lib/search-params";
 import { getRosterSessionPage } from "../actions/rosters";
+import { ROSTERS_PATH, rosterHref, rosterListSearch, rosterListState } from "../list-state";
 import { requireDashboardRole } from "@/features/platform/lib/current-user";
 import { formatRosterDayHeading, formatRosterTime, rosterDayKey } from "../timezone";
 import { timeZoneLabel } from "@/lib/time-zone-label";
 
 type Params = Record<string, SearchParamValue>;
 type SessionState = "cancelled" | "started" | "full" | "upcoming";
-const STATES = ["all", "upcoming", "full", "started", "cancelled"] as const;
-const SORTS = ["soonest", "latest", "fullest"] as const;
 
 const stateMeta: Record<SessionState, { label: string; tone: Tone }> = {
   upcoming: { label: "Upcoming", tone: "info" },
@@ -38,12 +37,7 @@ const stateMeta: Record<SessionState, { label: string; tone: Tone }> = {
 export async function RosterListPage({ searchParams }: { searchParams?: Promise<Params> }) {
   await requireDashboardRole((role) => Boolean(role.canManageAllRecords || role.isInstructor));
   const params = searchParams ? await searchParams : {};
-  const q = firstParam(params.q, 100);
-  const state = enumParam(params.state, STATES, "all");
-  const sort = enumParam(params.sort, SORTS, "soonest");
-  const from = dateParam(params.from);
-  const to = dateParam(params.to);
-  const requestedSkip = pageParam(params.skip, 1_000_000);
+  const { q, state, sort, from, to, skip: requestedSkip } = rosterListState(params);
   const result = await getRosterSessionPage({ q: q || undefined, state, sort, from: from || undefined, to: to || undefined, skip: requestedSkip });
   const page = result.ok ? result.data : null;
   // The server moves an offset past the end to the last page.
@@ -59,18 +53,8 @@ export async function RosterListPage({ searchParams }: { searchParams?: Promise<
     return session.isCancelled ? "cancelled" : new Date(session.date).getTime() <= now ? "started" : booked >= cap && cap > 0 ? "full" : "upcoming";
   };
 
-  const basePath = "/dashboard/platform/rosters";
   const hrefFor = (next: Partial<{ q: string; state: string; sort: string; from: string; to: string; skip: number }>) => {
-    const search = new URLSearchParams();
-    const merged = { q, state, sort, from, to, skip: 0, ...next };
-    if (merged.q) search.set("q", merged.q);
-    if (merged.state && merged.state !== "all") search.set("state", merged.state);
-    if (merged.sort && merged.sort !== "soonest") search.set("sort", merged.sort);
-    if (merged.from) search.set("from", merged.from);
-    if (merged.to) search.set("to", merged.to);
-    if (merged.skip) search.set("skip", String(merged.skip));
-    const text = search.toString();
-    return text ? `${basePath}?${text}` : basePath;
+    return rosterHref(ROSTERS_PATH, rosterListSearch({ q, state, sort, from, to, skip: 0, ...next }));
   };
   const hasFilters = Boolean(q || state !== "all" || from || to);
   const total: number = page?.total ?? 0;
@@ -152,7 +136,7 @@ export async function RosterListPage({ searchParams }: { searchParams?: Promise<
                 icon={SearchX}
                 title="No rosters match this view"
                 description="Clear the search, state or dates to widen the queue."
-                action={hasFilters ? <Button asChild variant="outline" size="sm"><Link href={basePath}>Clear filters</Link></Button> : null}
+                action={hasFilters ? <Button asChild variant="outline" size="sm"><Link href={ROSTERS_PATH}>Clear filters</Link></Button> : null}
               />
             )
           ) : (
@@ -170,7 +154,8 @@ export async function RosterListPage({ searchParams }: { searchParams?: Promise<
                       const waitlist = session.waitlistCount ?? 0;
                       const sessionState = stateOf(session);
                       const instructor = session.instructor?.user?.name ?? session.classSchedule?.instructor?.user?.name;
-                      const href = `${basePath}/${session.id}`;
+                      // The roster keeps this view in its URL so its way back returns here.
+                      const href = rosterHref(`${ROSTERS_PATH}/${session.id}`, rosterListSearch({ q, state, sort, from, to, skip }));
                       return (
                         <li key={session.id} className="group relative grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 gap-y-2 px-4 py-3.5 transition-colors hover:bg-muted/30 focus-within:bg-muted/30 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring sm:px-5 md:grid-cols-[4.5rem_minmax(0,1fr)_11rem_6rem_auto] md:items-center">
                           <div className="tabular-nums">
