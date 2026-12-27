@@ -44,6 +44,11 @@ const paymentTone: Record<string, Tone> = { succeeded: "positive", refunded: "ne
 
 /** The member query sends at most this many upcoming bookings and does not say when there are more. */
 const UPCOMING_LIMIT = 10;
+/** The class picker lists this many of the soonest classes. */
+const CLASS_LIMIT = 60;
+
+type Place = { name: string | null } | null;
+type BookableClass = { id: string; date: string; location: Place; instructor?: { user: { name: string | null } | null } | null; classSchedule: { name: string | null; location: Place } | null };
 
 function formatter(timeZone: string, options: Intl.DateTimeFormatOptions) {
   const format = new Intl.DateTimeFormat("en-US", { timeZone, ...options });
@@ -124,14 +129,19 @@ export default async function MemberDetailPage({ id }: { id: string }) {
   // A full list may be cut short, so its length is not the number of upcoming bookings.
   const upcomingFull = data.upcomingBookings.length >= UPCOMING_LIMIT;
   const canBook = member.status === "active" && (admin || Boolean(role?.canManagePeople || role?.canManageCheckIns));
+  // Only full-access staff may read a coach's account name, so nobody else asks for it.
   const bookable = canBook
-    ? await gymGraphql<{ classInstances: Array<{ id: string; date: string; classSchedule: { name: string | null } | null }> }>(
-        `query BookableClasses($now: DateTime!) { classInstances(where: { date: { gt: $now }, isCancelled: { equals: false } }, orderBy: { date: asc }, take: 60) { id date classSchedule { name } } }`,
+    ? await gymGraphql<{ classInstances: BookableClass[] }>(
+        `query BookableClasses($now: DateTime!) { classInstances(where: { date: { gt: $now }, isCancelled: { equals: false } }, orderBy: { date: asc }, take: ${CLASS_LIMIT}) { id date location { name }${admin ? " instructor { user { name } }" : ""} classSchedule { name location { name } } } }`,
         { now: new Date().toISOString() },
       )
     : null;
   const bookableSessions = bookable?.success
-    ? bookable.data.classInstances.map((row) => ({ value: row.id, label: `${dayTime(row.date)} · ${row.classSchedule?.name || "Class"}` }))
+    ? bookable.data.classInstances.map((row) => ({
+        value: row.id,
+        // The same class can run at one time in two places; an unplaced one is never given a guessed location.
+        label: [dayTime(row.date), row.classSchedule?.name || "Class", row.location?.name || row.classSchedule?.location?.name, row.instructor?.user?.name].filter(Boolean).join(" · "),
+      }))
     : [];
 
   const header = (
@@ -184,7 +194,7 @@ export default async function MemberDetailPage({ id }: { id: string }) {
               </Panel>
               {canBook ? (
                 <Panel>
-                  <PanelHeader icon={CalendarCheck} title="Book into a class" description="Uses the member's plan credits, or the class waitlist when it is full." />
+                  <PanelHeader icon={CalendarCheck} title="Book into a class" description={`Uses the member's plan credits, or the class waitlist when it is full.${bookableSessions.length >= CLASS_LIMIT ? ` Only the next ${CLASS_LIMIT} classes are listed.` : ""}`} />
                   {bookable?.success ? (
                     <MemberBookClassForm memberId={member.id} sessions={bookableSessions} />
                   ) : (
