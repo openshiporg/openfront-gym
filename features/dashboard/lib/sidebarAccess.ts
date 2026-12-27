@@ -69,6 +69,8 @@ export function visiblePlatformItems<T extends { href: string }>(
     const slug = path.includes('/platform/') ? path.split('/platform/')[1]?.split('/')[0] : path.split('/').filter(Boolean).pop()
     if (!slug) return true
     if (hiddenPaths.has(slug)) return false
+    // The Contact imports page admits people managers only, so full record access alone does not show its link.
+    if (slug === 'imports' && user?.role) return user.role.canManagePeople === true
     return !user?.role || canOpenPlatformPage(slug, user.role)
   })
 }

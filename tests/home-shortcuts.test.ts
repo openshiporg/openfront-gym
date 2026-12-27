@@ -1,4 +1,4 @@
-// Home "Go to" shortcuts follow the guards those pages already enforce.
+// Home "Go to" shortcuts and the sidebar links follow the guards those pages already enforce.
 // The real Home page, navigation, sidebar rules and page guards. The signed-in user and GraphQL are in memory. No database or network.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -57,6 +57,16 @@ async function admits(page: string, role: Role) {
 }
 const RETAIL = "features/platform/retail/screens/RetailPage.tsx";
 const ROSTERS = "features/platform/rosters/screens/RosterListPage.tsx";
+const IMPORTS = "features/platform/imports/screens/ImportsPage.tsx";
+
+/** The sidebar's platform links, with Messages hidden or shown by the app's own list rule. */
+function sidebar(role: Role | null) {
+  const load = loader({});
+  const { staffCanUseList } = load("features/keystone/security/list-ui-access.ts");
+  const lists = [{ path: "contact-messages", isHidden: !staffCanUseList("ContactMessage", role) }];
+  const items = load("features/platform/lib/navigation.ts").getPlatformNavItemsWithBasePath("/dashboard");
+  return load("features/dashboard/lib/sidebarAccess.ts").visiblePlatformItems(items, lists, { role }).map((item: any) => item.href.split("/").pop()) as string[];
+}
 
 test("a retail-only role can reach Retail from Home", async () => {
   const { shortcuts } = await home({ canAccessDashboard: true, canManageRetail: true });
@@ -94,6 +104,23 @@ test("a coach with other capabilities also gets the pages those open, and no oth
 test("Contact imports shows only to roles its page admits, which full access alone is not", async () => {
   assert.ok(!(await home({ canManageAllRecords: true })).shortcuts.includes("imports"));
   assert.ok((await home({ canManagePeople: true })).shortcuts.includes("imports"));
+});
+
+test("the sidebar offers Contact imports exactly when its page admits the role, and loses no other link", async () => {
+  const capabilities = ["canManageAllRecords", "canManagePeople", "isInstructor", "canManageRoles", "canManageSettings"];
+  for (let mix = 0; mix < 2 ** capabilities.length; mix++) {
+    const role = Object.fromEntries([["canAccessDashboard", true], ...capabilities.map((name, bit) => [name, Boolean(mix & (1 << bit))])]) as Role;
+    const held = capabilities.filter((name) => role[name]).join(" ") || "none";
+    assert.equal(sidebar(role).includes("imports"), await admits(IMPORTS, role), held);
+    assert.deepEqual(sidebar(role).filter((slug) => slug !== "account"), (await home(role)).shortcuts, `sidebar and Home: ${held}`);
+  }
+  assert.ok(sidebar(null).includes("imports"), "an unknown user is left to the page guard");
+});
+
+test("managing roles alone does not offer Messages, which the server would return empty", async () => {
+  for (const links of [(await home({ canManageRoles: true })).shortcuts, sidebar({ canManageRoles: true })]) assert.ok(!links.includes("contact-messages"));
+  const both = { canManageRoles: true, canManageCommunications: true };
+  for (const links of [(await home(both)).shortcuts, sidebar(both)]) assert.ok(links.includes("contact-messages"));
 });
 
 test("desk staff and owners keep the shortcuts they had", async () => {
