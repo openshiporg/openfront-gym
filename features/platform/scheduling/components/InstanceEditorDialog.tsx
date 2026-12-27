@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Dialog } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import {
@@ -53,6 +52,7 @@ type InstanceRecord = {
   resource?: NamedRef
   id: string
   date: string
+  endsAt?: string | null
   maxCapacity?: number | null
   bookingsCount?: number | null
   classSchedule?: {
@@ -91,6 +91,7 @@ function capitalize(value?: string | null) {
 export function InstanceEditorDialog({
   open,
   onOpenChange,
+  onSaved,
   schedules,
   instructors,
   locations,
@@ -101,6 +102,8 @@ export function InstanceEditorDialog({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Reads the saved session back. */
+  onSaved: () => void
   schedules: ScheduleTemplate[]
   locations: any[]
   resources: any[]
@@ -109,11 +112,11 @@ export function InstanceEditorDialog({
   instance?: InstanceRecord | null
   timeZone: string
 }) {
-  const router = useRouter()
   const [initial, setInitial] = useState(() => getInitial(defaultSchedule, instance, timeZone))
   const [form, setForm] = useState(initial)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [uncertain, setUncertain] = useState(false)
   const [openedAt, setOpenedAt] = useState(0)
 
   useEffect(() => {
@@ -147,8 +150,9 @@ export function InstanceEditorDialog({
   const templateLength = template ? minutesBetween(template.startTime, template.endTime) : null
 
   // Location/resource "default" keeps the session's current place, or the template's for a new session.
-  const inheritedLocation = (isEditing ? instance?.location : null) ?? template?.location ?? null
-  const inheritedResource = (isEditing ? instance?.resource : null) ?? template?.resource ?? null
+  // A session with a stored end keeps its own place, even when that is none.
+  const inheritedLocation = instance?.endsAt ? instance.location ?? null : instance?.location ?? template?.location ?? null
+  const inheritedResource = instance?.endsAt ? instance.resource ?? null : instance?.resource ?? template?.resource ?? null
   const effectiveLocationId =
     form.locationId === "default" ? inheritedLocation?.id ?? null : form.locationId === "none" ? null : form.locationId
   const locationResources = (resources as ResourceOption[]).filter(
@@ -215,6 +219,7 @@ export function InstanceEditorDialog({
 
   const save = async () => {
     setError(null)
+    setUncertain(false)
     if (!form.scheduleId) {
       setError("Choose the recurring template this session belongs to.")
       return
@@ -248,26 +253,38 @@ export function InstanceEditorDialog({
         classSchedule: { connect: { id: form.scheduleId } },
         // Capacity, coach or place edits leave the stored start untouched.
         ...(timeTouched ? { date: startsAt.toISOString() } : {}),
-        maxCapacity: capacity,
+        // Only what was changed here is sent, so an older page cannot undo someone else's capacity or coach.
+        ...(!isEditing || form.maxCapacity !== initial.maxCapacity ? { maxCapacity: capacity } : {}),
       }
 
-      if (form.instructorId !== "default") {
+      if (isEditing && form.instructorId === initial.instructorId) {
+        // The stored coach stays.
+      } else if (form.instructorId !== "default") {
         data.instructor = { connect: { id: form.instructorId } }
       } else if (instance?.id) {
         data.instructor = { disconnect: true }
       }
 
       const result = instance?.id ? await saveClassInstance(data, instance.id) : await saveClassInstance(data)
-      if (!result.ok) throw new Error(result.error)
+      if (!result.ok) {
+        setUncertain(result.uncertain)
+        setError(result.error)
+        return
+      }
       onOpenChange(false)
-      router.refresh()
-    } catch (e: any) {
-      setError(e?.message || "Failed to save class session")
+      onSaved()
+    } catch {
+      // The request may have reached the server.
+      setUncertain(true)
+      setError("It may already be saved. Reload the page and check the session before trying again.")
     } finally {
       setIsSaving(false)
     }
   }
 
+  const openedSession = instance
+    ? [new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(instance.date)), inheritedLocation?.name].filter(Boolean).join(" · ")
+    : ""
   const sessionLabel = instance?.classSchedule?.name || template?.name || "class session"
 
   return (
@@ -276,11 +293,11 @@ export function InstanceEditorDialog({
         title={isEditing ? `Edit ${sessionLabel}` : "One-off session"}
         description={
           isEditing
-            ? "Changes apply to this date only. The recurring template and its other sessions stay as they are."
+            ? `${openedSession}. Changes apply to this date only. The recurring template and its other sessions stay as they are.`
             : "Adds a single dated, bookable session from a recurring template, such as a holiday class or a make-up slot."
         }
         onSubmit={save}
-        error={error ? <Notice tone="danger" title="Session not saved">{error}</Notice> : null}
+        error={error ? <Notice tone="danger" title={uncertain ? "Session could not be confirmed" : "Session not saved"}>{error}</Notice> : null}
         footer={
           <>
             <span className="hidden text-xs text-muted-foreground sm:mr-auto sm:block" aria-live="polite">
@@ -295,6 +312,8 @@ export function InstanceEditorDialog({
           </>
         }
       >
+        {/* Edits made while a save is on its way would be lost when the dialog closes. */}
+        <fieldset disabled={isSaving} className="min-w-0 space-y-6">
         {isEditing && booked > 0 ? (
           <Notice tone="warning" title={`${booked} member${booked === 1 ? " is" : "s are"} booked`}>
             Changing the date, time, coach, or place adds a reschedule notice for each booked member to Operations
@@ -319,6 +338,7 @@ export function InstanceEditorDialog({
                 {sortedSchedules.map((schedule) => (
                   <option key={schedule.id} value={schedule.id} disabled={!isEditing && schedule.isActive === false}>
                     {schedule.name} · {capitalize(schedule.dayOfWeek).slice(0, 3)} {formatClock(schedule.startTime)}
+                    {schedule.location?.name ? ` · ${schedule.location.name}` : ""}
                     {schedule.isActive === false ? " (paused)" : ""}
                   </option>
                 ))}
@@ -447,6 +467,7 @@ export function InstanceEditorDialog({
             </p>
           ) : null}
         </EditorSection>
+        </fieldset>
       </EditorDialogContent>
     </Dialog>
   )

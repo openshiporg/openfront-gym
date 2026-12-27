@@ -154,8 +154,6 @@ export function ExperimentalCalendar({
     () => eachDayOfInterval({ start: currentDate, end: addDays(currentDate, 13) }),
     [currentDate],
   )
-  const selectedDayEvents = eventsForDay(view === "day" ? currentDate : selectedDate)
-
   const visibleRange = useMemo<[Date, Date]>(() => {
     if (view === "month") return [monthDays[0], monthDays[monthDays.length - 1]]
     if (view === "week") return [weekDays[0], weekDays[weekDays.length - 1]]
@@ -164,10 +162,16 @@ export function ExperimentalCalendar({
   }, [view, monthDays, weekDays, agendaDays, currentDate])
   const visibleFrom = format(visibleRange[0], "yyyy-MM-dd")
   const visibleTo = format(visibleRange[1], "yyyy-MM-dd")
+  // The day details follow the month or week on screen; a day chosen elsewhere is not loaded, so it is never called empty.
+  const selectedKey = format(selectedDate, "yyyy-MM-dd")
+  const detailDate = view === "day" || selectedKey < visibleFrom || selectedKey > visibleTo ? currentDate : selectedDate
+  const selectedDayEvents = eventsForDay(detailDate)
   const outsideWindow = Boolean(loadedWindow && (visibleFrom < loadedWindow.from || visibleTo > loadedWindow.to))
   const requestFrom = view === "month" ? format(startOfMonth(currentDate), "yyyy-MM-dd") : visibleFrom
 
   useEffect(() => {
+    // Once a range has loaded it may be asked for again, such as after a link brings back another window.
+    if (!outsideWindow) lastRequest.current = null
     if (!outsideWindow || !onWindowRequest || lastRequest.current === requestFrom) return
     lastRequest.current = requestFrom
     onWindowRequest(requestFrom)
@@ -187,7 +191,7 @@ export function ExperimentalCalendar({
   const dayDetails = (
         <div className="border-t">
           <div className="flex flex-wrap items-center justify-between gap-3 bg-muted/30 px-4 py-2.5 sm:px-5">
-            <h3 className="text-sm font-semibold">{format(view === "day" ? currentDate : selectedDate, "EEEE, MMM d")}</h3>
+            <h3 className="text-sm font-semibold">{format(detailDate, "EEEE, MMM d")}</h3>
             <span className="text-xs tabular-nums text-muted-foreground">{selectedDayEvents.length} session{selectedDayEvents.length === 1 ? "" : "s"}</span>
           </div>
           {selectedDayEvents.length ? (
@@ -259,7 +263,7 @@ export function ExperimentalCalendar({
             ))}
             {monthDays.map((day, index) => {
               const dayEvents = eventsForDay(day)
-              const selected = isSameDay(day, selectedDate)
+              const selected = isSameDay(day, detailDate)
               const isToday = isSameDay(day, today)
               const outside = !isSameMonth(day, currentDate)
               return (

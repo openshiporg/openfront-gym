@@ -51,6 +51,7 @@ type ScheduleTemplate = {
   endTime: string
   maxCapacity: number
   isActive: boolean
+  location?: { id: string; name?: string | null } | null
   instructor?: { id: string; user?: { id: string; name?: string | null; email?: string | null } | null } | null
   classType?: { id: string; name?: string | null } | null
 }
@@ -63,10 +64,12 @@ type InstructorOption = {
 type UpcomingInstance = {
   id: string
   date: string
+  endsAt?: string | null
   isCancelled?: boolean
   cancellationReason?: string | null
   bookingsCount?: number | null
   maxCapacity?: number | null
+  location?: { id: string; name?: string | null } | null
   classSchedule?: {
     id: string
     name: string
@@ -114,6 +117,7 @@ export function SchedulingClient({
 }: SchedulingClientProps) {
   const router = useRouter()
   const [isLoadingWindow, startWindowTransition] = useTransition()
+  const [isRefreshing, startRefresh] = useTransition()
   const [now] = useState(() => Date.now())
   const requestWindow = useCallback(
     (from: string) => {
@@ -156,6 +160,9 @@ export function SchedulingClient({
   const unassignedUpcoming = upcomingInstances.filter(
     (instance) => !instance.isCancelled && !instance.instructor?.user?.name && !instance.classSchedule?.instructor?.user?.name,
   ).length
+  // A session with a stored end keeps its own place, even when that is none; older ones use the template's.
+  const placeOf = (instance: UpcomingInstance) =>
+    (instance.endsAt ? instance.location : instance.location ?? schedules.find((schedule) => schedule.id === instance.classSchedule?.id)?.location)?.name || null
   const upcomingGroups = useMemo(() => {
     const groups: Array<{ key: string; heading: string; items: UpcomingInstance[] }> = []
     for (const instance of upcomingInstances) {
@@ -383,6 +390,7 @@ export function SchedulingClient({
                                   <Link href={`/dashboard/platform/rosters/${instance.id}`} className="block truncate text-sm font-medium underline-offset-4 hover:underline">
                                     {instance.classSchedule?.name || 'Class session'}
                                   </Link>
+                                  {placeOf(instance) ? <p className="truncate text-xs text-muted-foreground">{placeOf(instance)}</p> : null}
                                   <p className={coach ? 'truncate text-xs text-muted-foreground' : 'truncate text-xs font-medium text-amber-700 dark:text-amber-400'}>
                                     {coach || 'No coach assigned'}
                                   </p>
@@ -400,7 +408,7 @@ export function SchedulingClient({
                                 </Link>
                                 {canManageWorkspace && !instance.isCancelled ? (
                                   <>
-                                    <button type="button" onClick={() => { setEditingInstance(instance); setDefaultScheduleForInstance(null); setIsCreateInstanceOpen(true) }} className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                                    <button type="button" disabled={isRefreshing} title={isRefreshing ? "Loading the saved session" : undefined} onClick={() => { setEditingInstance(instance); setDefaultScheduleForInstance(null); setIsCreateInstanceOpen(true) }} className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:pointer-events-none disabled:opacity-50">
                                       Edit
                                     </button>
                                     <button type="button" onClick={() => { setCancellingInstance(instance); setCancellationReason("") }} className="text-rose-600 underline-offset-4 hover:underline dark:text-rose-400">
@@ -452,7 +460,7 @@ export function SchedulingClient({
                             {!schedule.isActive ? <StatusPill>Paused</StatusPill> : null}
                           </div>
                           <p className="truncate text-xs tabular-nums text-muted-foreground">
-                            {schedule.startTime}–{schedule.endTime} · {schedule.classType?.name || 'No class type'} · {schedule.maxCapacity} {schedule.maxCapacity === 1 ? "spot" : "spots"}
+                            {schedule.startTime}–{schedule.endTime} · {schedule.classType?.name || 'No class type'} · {schedule.maxCapacity} {schedule.maxCapacity === 1 ? "spot" : "spots"}{schedule.location?.name ? ` · ${schedule.location.name}` : ""}
                           </p>
                           <p className={schedule.instructor?.user?.name ? 'mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground' : 'mt-0.5 flex items-center gap-1.5 truncate text-xs text-amber-700 dark:text-amber-400'}>
                             <GraduationCap className="size-3.5 shrink-0" aria-hidden /> {schedule.instructor?.user?.name || 'No coach assigned'}
@@ -571,6 +579,7 @@ export function SchedulingClient({
               setIsCreateInstanceOpen(open)
               if (!open) setEditingInstance(null)
             }}
+            onSaved={() => startRefresh(() => router.refresh())}
             schedules={schedules}
             instructors={instructors}
             defaultSchedule={defaultScheduleForInstance}

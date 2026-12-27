@@ -1,6 +1,6 @@
 "use server";
 
-import { gymGraphql as keystoneClient } from "@/features/platform/lib/gym-graphql";
+import { gymGraphql as keystoneClient, gymGraphqlVerifiedMutation } from "@/features/platform/lib/gym-graphql";
 import { staffActionError } from "@/features/platform/lib/action-error";
 
 /** Returned, not thrown: production Server Actions hide thrown messages behind a generic render error. */
@@ -91,10 +91,12 @@ export async function deleteClassSchedule(id: string) {
 }
 
 export async function saveClassInstance(data: Record<string, unknown>, id?: string | null) {
-  const result = await keystoneClient<{ saveGymClassInstance: { id: string } }>(`
+  const result = await gymGraphqlVerifiedMutation<{ saveGymClassInstance: { id: string } }>("saveGymClassInstance", `
     mutation SaveGymClassInstance($id: ID, $data: JSON!) { saveGymClassInstance(id: $id, data: $data) { id } }
   `, { id: id || null, data });
-  if (!result.success) return { ok: false as const, error: staffActionError(result, "The session was not saved. Check the coach, place, time and capacity, then try again.") };
+  // Without a definite refusal the session may have been saved, so it is never reported as "not saved".
+  if (!result.success && !result.errors) return { ok: false as const, uncertain: true, error: "It may already be saved. Reload the page and check the session before trying again." };
+  if (!result.success) return { ok: false as const, uncertain: false, error: staffActionError(result, "The session was not saved. Check the coach, place, time and capacity, then try again.") };
   return { ok: true as const, data: result.data.saveGymClassInstance };
 }
 
