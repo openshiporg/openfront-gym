@@ -41,7 +41,8 @@ export function RosterActionForm({ action, version, className, noticeClassName, 
   const result = answer?.version === version ? answer.result : null;
 
   const send = (formData: FormData) => {
-    if (sending.current || result?.status === "unknown") return;
+    // `pending` lasts until the refreshed roster is on screen; the ref covers a second click before it is drawn.
+    if (sending.current || pending || result?.status === "unknown") return;
     sending.current = true;
     setAnswer(null);
     startTransition(async () => {

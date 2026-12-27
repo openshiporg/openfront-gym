@@ -92,21 +92,32 @@ test("no clear answer is unknown: gateway error, broken reply, dropped connectio
   }
 });
 
-/** The real form component on hand-run hooks, drawn again after each change. */
-function mounted(answers: Array<() => any>, start = "v1") {
+/**
+ * The real form component on hand-run hooks, drawn again after each change. As in React, an answer set inside
+ * a transition stays off screen, and the form stays pending, until the refreshed roster is ready (`hold`).
+ */
+function mounted(answers: Array<() => any>, start = "v1", { hold = false } = {}) {
   const cells: any[] = [];
-  let at = 0, version = start, sends = 0, resets = 0;
+  let at = 0, version = start, sends = 0, resets = 0, pending = false, later = false;
+  const waiting: Array<() => void> = [];
+  const show = () => { waiting.splice(0).forEach((apply) => apply()); pending = false; };
   const { RosterActionForm } = loader({
     react: { ...React,
       useRef: (value: any) => cells[at] ? cells[at++] : (cells[at++] = { current: value }),
-      useState: (value: any) => { const i = at++; if (!(i in cells)) cells[i] = value; return [cells[i], (next: any) => { cells[i] = next; }]; },
-      useTransition: () => [false, (run: () => void) => run()] },
+      useState: (value: any) => { const i = at++; if (!(i in cells)) cells[i] = value; return [cells[i], (next: any) => { const apply = () => { cells[i] = next; }; if (later) waiting.push(apply); else apply(); }]; },
+      useTransition: () => [pending, (run: () => any) => {
+        const outer = later;
+        pending = later = true;
+        const work = run();
+        later = outer;
+        work?.then(() => { if (!hold) show(); });
+      }] },
     "react-dom": { requestFormReset: () => { resets += 1; } },
   })(path.join(rosters, "components/RosterActionForm.tsx"));
   const action = async () => { sends += 1; return answers.shift()!(); };
   const draw = () => { at = 0; const element = RosterActionForm({ action, version, children: React.createElement("button", null, "Save") }); element.props.ref.current = {}; return element; };
   return {
-    text: () => renderToStaticMarkup(draw()), sends: () => sends, resets: () => resets, become: (next: string) => { version = next; },
+    text: () => renderToStaticMarkup(draw()), sends: () => sends, resets: () => resets, become: (next: string) => { version = next; }, show, busy: () => pending,
     send: async (times = 1) => { const element = draw(); for (let i = 0; i < times; i++) element.props.action(new FormData()); await new Promise((done) => setTimeout(done)); },
   };
 }
@@ -135,6 +146,24 @@ test("a lost answer says it may be saved, locks the form and offers a reload unt
     assert.equal(page.sends(), 1, "nothing is sent again");
     page.become("v2");
     assert.doesNotMatch(page.text(), /alert|disabled/);
+  }
+});
+
+test("while the refreshed roster is still loading, another click sends nothing; then each answer behaves as usual", async () => {
+  for (const [first, text, sendsAfter] of [
+    [() => ({ status: "saved" }), /^(?!.*alert)/, 2],
+    [() => ({ status: "refused", message: REASON }), new RegExp(REASON), 2],
+    [() => { throw new TypeError("Failed to fetch"); }, /may already be saved.*Reload roster/, 1],
+  ] as const) {
+    const page = mounted([first, () => ({ status: "saved" })], "2/1", { hold: true });
+    await page.send();
+    assert.equal(page.busy(), true, "the answer is in, the roster is not");
+    await page.send(2);
+    assert.equal(page.sends(), 1);
+    page.show();
+    assert.match(page.text(), text);
+    await page.send();
+    assert.equal(page.sends(), sendsAfter);
   }
 });
 
