@@ -25,6 +25,7 @@ import {
 } from "@/features/platform/components/platform-ui";
 import { requireDashboardRole } from "@/features/platform/lib/current-user";
 import { CancelPastBookingDialog } from "../components/CancelPastBookingDialog";
+import { RosterActionForm } from "../components/RosterActionForm";
 import { RefreshAtStart } from "../components/RefreshAtStart";
 import {
   getRosterDetail,
@@ -86,43 +87,44 @@ function AttendanceControls({
   const currentNotes = booking.attendance?.noShowReason || "";
   const currentMinutesLate = booking.attendance?.minutesLate || "";
   const name = booking.member?.name ?? booking.memberName ?? "member";
+  const version = booking.attendance?.markedAt ?? "";
 
   return (
     <div className="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] sm:items-start sm:[&>*:nth-child(4)]:col-span-3">
-      <form action={markRosterAttendance}>
+      <RosterActionForm action={markRosterAttendance} version={version} className="contents" noticeClassName="order-last sm:col-span-3">
         <AttendanceHiddenFields booking={booking} classScheduleId={classScheduleId} classInstanceId={classInstanceId} outcome="attended" />
         <Button type="submit" variant="outline" size="sm" className="h-[34px] w-full sm:w-auto" aria-label={`Mark ${name} attended`}>
           <Check aria-hidden /> Attended
         </Button>
-      </form>
+      </RosterActionForm>
       <Disclosure summary={<span className="inline-flex items-center gap-1.5"><Hourglass className="size-3.5" aria-hidden /> Mark late…</span>}>
-        <form action={markRosterAttendance} className="grid gap-2">
+        <RosterActionForm action={markRosterAttendance} version={version} className="grid gap-2">
           <AttendanceHiddenFields booking={booking} classScheduleId={classScheduleId} classInstanceId={classInstanceId} outcome="late" />
           <FormField label="Minutes late">
             <FieldInput name="minutesLate" type="number" min={1} defaultValue={currentMinutesLate} />
           </FormField>
           <Button type="submit" variant="outline" size="sm">Save late arrival</Button>
-        </form>
+        </RosterActionForm>
       </Disclosure>
       <Disclosure tone="danger" summary={<span className="inline-flex items-center gap-1.5"><UserX className="size-3.5" aria-hidden /> Mark no-show…</span>}>
-        <form action={markRosterAttendance} className="grid gap-2">
+        <RosterActionForm action={markRosterAttendance} version={version} className="grid gap-2">
           <AttendanceHiddenFields booking={booking} classScheduleId={classScheduleId} classInstanceId={classInstanceId} outcome="no-show" />
           <FormField label="No-show note">
             <FieldTextarea name="notes" defaultValue={currentNotes} placeholder="Reason, fee note, or operator context" />
           </FormField>
           <Button type="submit" variant="destructive" size="sm">Save no-show</Button>
-        </form>
+        </RosterActionForm>
       </Disclosure>
       {booking.attendance ? (
         <Disclosure summary={<span className="inline-flex items-center gap-1.5"><Undo2 className="size-3.5" aria-hidden /> Undo check-in…</span>}>
-          <form action={undoRosterAttendance} className="grid gap-2">
+          <RosterActionForm action={undoRosterAttendance} version={version} className="grid gap-2">
             <input type="hidden" name="bookingId" value={booking.id} />
             <input type="hidden" name="classInstanceId" value={classInstanceId} />
             <p className="text-xs text-muted-foreground">
               Clears the {booking.attendance.attended ? "check-in" : "no-show"} for {name} and puts the booking back to Unmarked. The booking and its class credit are not changed.
             </p>
             <Button type="submit" variant="outline" size="sm" aria-label={`Confirm undo check-in for ${name}`}>Yes, undo check-in</Button>
-          </form>
+          </RosterActionForm>
         </Disclosure>
       ) : canCancelPast ? (
         <CancelPastBookingDialog bookingId={booking.id} classInstanceId={classInstanceId} memberName={name} />
@@ -394,12 +396,12 @@ export async function RosterDetailPage({ id, searchParams = {} }: { id: string; 
                           </div>
                         </div>
                         {index === 0 && (pages.waitlist?.skip ?? 0) === 0 ? (
-                          <form action={promoteWaitlistBooking}>
+                          <RosterActionForm action={promoteWaitlistBooking} version={`${confirmedTotal}/${waitlistTotal}`} className="grid gap-2">
                             <input type="hidden" name="classInstanceId" value={session.id} />
                             <Button type="submit" variant="outline" size="sm" className="w-full" disabled={availableSpots === 0 || session.isCancelled}>
                               {availableSpots === 0 ? "No open spot to promote into" : "Promote next eligible member"}
                             </Button>
-                          </form>
+                          </RosterActionForm>
                         ) : null}
                       </li>
                     ))}

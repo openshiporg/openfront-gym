@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldTextarea, FormField } from "@/features/platform/components/platform-ui";
-import { cancelPastRosterBooking } from "../actions/rosters";
+import { cancelPastRosterBooking, type RosterActionResult } from "../actions/rosters";
+import { RosterActionNotice } from "./RosterActionForm";
 
 /**
  * Staff correction for a confirmed booking on a class that already started and was never
@@ -18,31 +19,37 @@ export function CancelPastBookingDialog({ bookingId, classInstanceId, memberName
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const [result, setResult] = useState<RosterActionResult | null>(null);
   const [pending, startTransition] = useTransition();
-  const ready = reason.trim().length >= 3;
+  const ready = reason.trim().length >= 3 && result?.status !== "unknown";
+
+  const changeOpen = (next: boolean) => {
+    if (pending) return;
+    setOpen(next);
+    if (result?.status !== "unknown") setResult(null);
+  };
 
   const submit = () => startTransition(async () => {
     const form = new FormData();
     form.set("bookingId", bookingId);
     form.set("classInstanceId", classInstanceId);
     form.set("reason", reason.trim());
-    try {
-      await cancelPastRosterBooking(form);
-      toast.success(`Booking for ${memberName} cancelled`);
-      setOpen(false);
-      setReason("");
-      router.refresh();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The booking couldn't be cancelled");
-    }
+    // A request that fails on the way may still have reached the server.
+    const next = await cancelPastRosterBooking(form).catch((): RosterActionResult => ({ status: "unknown" }));
+    setResult(next);
+    if (next.status !== "saved") return;
+    toast.success(`Booking for ${memberName} cancelled`);
+    setOpen(false);
+    setReason("");
+    router.refresh();
   });
 
   return (
     <>
-      <Button type="button" variant="outline" size="sm" className="h-[34px] w-full text-destructive hover:text-destructive sm:w-auto" onClick={() => setOpen(true)}>
+      <Button type="button" variant="outline" size="sm" className="h-[34px] w-full text-destructive hover:text-destructive sm:w-auto" onClick={() => changeOpen(true)}>
         <CalendarX aria-hidden /> Cancel past booking…
       </Button>
-      <Dialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
+      <Dialog open={open} onOpenChange={changeOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-balance">Cancel this past booking?</DialogTitle>
@@ -53,8 +60,9 @@ export function CancelPastBookingDialog({ bookingId, classInstanceId, memberName
           <FormField label="Reason">
             <FieldTextarea name="reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="For example: booked in error, member never arrived and was not marked" maxLength={1000} required />
           </FormField>
+          <RosterActionNotice result={pending ? null : result} />
           <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={pending}>Keep booking</Button>
+            <Button type="button" variant="outline" onClick={() => changeOpen(false)} disabled={pending}>Keep booking</Button>
             <Button type="button" variant="destructive" onClick={submit} disabled={!ready || pending}>
               {pending ? "Cancelling…" : "Cancel booking"}
             </Button>

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { gymGraphql as keystoneClient } from "@/features/platform/lib/gym-graphql";
+import { gymGraphql as keystoneClient, gymGraphqlVerifiedMutation } from "@/features/platform/lib/gym-graphql";
 import { staffActionError } from "@/features/platform/lib/action-error";
 import {
   MARK_CLASS_ATTENDANCE_DOCUMENT,
@@ -16,6 +16,15 @@ function revalidateRosterViews(classInstanceId: string) {
   revalidatePath(`/dashboard/platform/rosters/${classInstanceId}`);
   revalidatePath("/dashboard/platform/rosters");
   revalidatePath("/account/instructor");
+}
+
+/** `refused` carries the server's reason; `unknown` may have been saved and must be checked before trying again. */
+export type RosterActionResult = { status: "saved" } | { status: "refused"; message: string } | { status: "unknown" };
+
+/** Returned, not thrown: production replaces a thrown action message with a generic one. */
+function rosterFailure(response: { error?: string; errors?: Array<{ message?: string } | null> | null }): RosterActionResult {
+  const message = response.errors?.length ? staffActionError(response, "") : "";
+  return message ? { status: "refused", message } : { status: "unknown" };
 }
 
 export type RosterQuery = { q?: string; state?: string; from?: string; to?: string; sort?: string; skip?: number };
@@ -36,7 +45,7 @@ export async function getRosterDetail(classInstanceId: string, pages: { confirme
   return response.data.rosterDetail;
 }
 
-export async function markRosterAttendance(formData: FormData): Promise<void> {
+export async function markRosterAttendance(formData: FormData): Promise<RosterActionResult> {
   const bookingId = formData.get("bookingId")?.toString();
   const memberId = formData.get("memberId")?.toString();
   const classScheduleId = formData.get("classScheduleId")?.toString();
@@ -44,50 +53,54 @@ export async function markRosterAttendance(formData: FormData): Promise<void> {
   const outcome = formData.get("outcome")?.toString() || "attended";
   const minutesLateRaw = formData.get("minutesLate")?.toString();
   const notes = formData.get("notes")?.toString().trim();
-  if (!bookingId || !memberId || !classScheduleId || !classInstanceId) throw new Error("Missing attendance inputs.");
+  if (!bookingId || !memberId || !classScheduleId || !classInstanceId) return { status: "refused", message: "Missing attendance inputs." };
 
   const parsedMinutesLate = Number.parseInt(minutesLateRaw || "", 10);
-  const response = await keystoneClient(MARK_CLASS_ATTENDANCE_DOCUMENT, {
+  const response = await gymGraphqlVerifiedMutation("markClassAttendance", MARK_CLASS_ATTENDANCE_DOCUMENT, {
     bookingId,
     outcome,
     minutesLate: Number.isFinite(parsedMinutesLate) ? parsedMinutesLate : null,
     notes: notes || null,
   });
-  if (!response.success) throw new Error(response.error);
+  if (!response.success) return rosterFailure(response);
   revalidateRosterViews(classInstanceId);
+  return { status: "saved" };
 }
 
 /** Staff correction: put a mistakenly checked-in booking back to Unmarked. */
-export async function undoRosterAttendance(formData: FormData): Promise<void> {
+export async function undoRosterAttendance(formData: FormData): Promise<RosterActionResult> {
   const bookingId = formData.get("bookingId")?.toString();
   const classInstanceId = formData.get("classInstanceId")?.toString();
-  if (!bookingId || !classInstanceId) throw new Error("Missing attendance inputs.");
-  const response = await keystoneClient(UNDO_CLASS_ATTENDANCE_DOCUMENT, { bookingId });
-  if (!response.success) throw new Error(response.error);
+  if (!bookingId || !classInstanceId) return { status: "refused", message: "Missing attendance inputs." };
+  const response = await gymGraphqlVerifiedMutation("undoClassAttendance", UNDO_CLASS_ATTENDANCE_DOCUMENT, { bookingId });
+  if (!response.success) return rosterFailure(response);
   revalidateRosterViews(classInstanceId);
+  return { status: "saved" };
 }
 
-export async function cancelPastRosterBooking(formData: FormData): Promise<void> {
+export async function cancelPastRosterBooking(formData: FormData): Promise<RosterActionResult> {
   const bookingId = formData.get("bookingId")?.toString();
   const classInstanceId = formData.get("classInstanceId")?.toString();
   const reason = formData.get("reason")?.toString().trim() ?? "";
-  if (!bookingId || !classInstanceId) throw new Error("Missing booking inputs.");
-  if (reason.length < 3) throw new Error("Give a reason of at least 3 characters.");
-  const response = await keystoneClient(CANCEL_PAST_CLASS_BOOKING_DOCUMENT, { bookingId, reason });
-  if (!response.success) throw new Error(response.error);
+  if (!bookingId || !classInstanceId) return { status: "refused", message: "Missing booking inputs." };
+  if (reason.length < 3) return { status: "refused", message: "Give a reason of at least 3 characters." };
+  const response = await gymGraphqlVerifiedMutation("cancelPastClassBooking", CANCEL_PAST_CLASS_BOOKING_DOCUMENT, { bookingId, reason });
+  if (!response.success) return rosterFailure(response);
   revalidateRosterViews(classInstanceId);
+  return { status: "saved" };
 }
 
-export async function promoteWaitlistBooking(formData: FormData): Promise<void> {
+export async function promoteWaitlistBooking(formData: FormData): Promise<RosterActionResult> {
   const classInstanceId = formData.get("classInstanceId")?.toString();
-  if (!classInstanceId) throw new Error("Missing waitlist promotion input.");
+  if (!classInstanceId) return { status: "refused", message: "Missing waitlist promotion input." };
 
-  const response = await keystoneClient(PROMOTE_FROM_WAITLIST_DOCUMENT, {
+  const response = await gymGraphqlVerifiedMutation("promoteFromWaitlist", PROMOTE_FROM_WAITLIST_DOCUMENT, {
     classInstanceId,
   });
-  if (!response.success) throw new Error(response.error);
+  if (!response.success) return rosterFailure(response);
   if (!response.data?.promoteFromWaitlist?.promoted) {
-    throw new Error(response.data?.promoteFromWaitlist?.message || "Waitlist promotion failed.");
+    return response.data?.promoteFromWaitlist?.message ? { status: "refused", message: response.data.promoteFromWaitlist.message } : { status: "unknown" };
   }
   revalidateRosterViews(classInstanceId);
+  return { status: "saved" };
 }
