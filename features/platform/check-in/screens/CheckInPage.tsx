@@ -39,6 +39,9 @@ function formatDay(value: string | null | undefined, timeZone: string) {
   return new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric" }).format(d);
 }
 
+/** The lookup query returns at most this many members and does not say when it left some out. */
+const LOOKUP_LIMIT = 10;
+
 export async function CheckInPage({
   searchParams,
 }: {
@@ -53,6 +56,8 @@ export async function CheckInPage({
   const visitSkip = pageParam(resolved.vskip, 1_000_000);
   const data = await getFrontDeskData(q, { visitQuery, visitLocationId, visitOrder, visitSkip });
   const searched = q.length >= 2;
+  // A full list may be cut short, so its length is not the number of matches; a failed load has no number at all.
+  const lookupFull = data.members.length >= LOOKUP_LIMIT;
   const visits = data.openVisits;
   const visitHref = (skip: number) => {
     const params = new URLSearchParams();
@@ -108,9 +113,14 @@ export async function CheckInPage({
               <PanelHeader
                 icon={UserSearch}
                 title="Member lookup"
-                count={searched ? data.members.length : undefined}
+                count={data.success && searched && !lookupFull ? data.members.length : undefined}
                 description="Contact details are used to match members but are not shown here. No access decision is made until you check someone in."
               />
+              {lookupFull ? (
+                <p role="status" className="border-b px-4 py-2.5 text-xs text-muted-foreground sm:px-5">
+                  Showing {data.members.length} members, the most this search lists. There may be more. If the person isn&apos;t here, search by their full email or phone.
+                </p>
+              ) : null}
               {!data.success ? null : data.members.length === 0 ? (
                 searched ? (
                   <EmptyBlock icon={SearchX} title="No matching members" description="Check the spelling, or search by email or phone instead. No access decision was made." />
