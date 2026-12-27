@@ -169,6 +169,8 @@ export default async function MemberListPage({
   // Dates are formatted in the gym's zone on both server and browser, so hydration text matches.
   const timeZone = resolveGymTimeZone(counted.success ? counted.data.gymSettingsItems?.[0]?.timezone : null);
   const membershipTiers = counted.success ? counted.data.membershipTiers : [];
+  // A failed load brings no plans; the applied one stays listed so the form never drops or misstates it.
+  const planOptions = !tier || tier === "all" || membershipTiers.some((option) => option.id === tier) ? membershipTiers : [...membershipTiers, { id: tier, name: "Selected plan" }];
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const currentPage = Math.min(requestedPage, totalPages);
 
@@ -253,9 +255,10 @@ export default async function MemberListPage({
               <SearchField name="q" defaultValue={query} label="Search members" placeholder="Search name, email, or phone" className="sm:col-span-2 lg:col-span-1" />
               <label>
                 <span className="sr-only">Filter by membership plan</span>
-                <NativeSelect name="tier" defaultValue={tier || "all"}>
+                {/* Remounts with the applied plan: React keeps the old choice when only defaultValue changes. */}
+                <NativeSelect key={tier || "all"} name="tier" defaultValue={tier || "all"}>
                   <option value="all">All plans</option>
-                  {membershipTiers.map((tierOption) => (
+                  {planOptions.map((tierOption) => (
                     <option key={tierOption.id} value={tierOption.id}>
                       {tierOption.name || "Unnamed"}
                     </option>
