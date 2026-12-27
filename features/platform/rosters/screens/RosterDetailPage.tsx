@@ -81,7 +81,7 @@ function AttendanceControls({
   booking: any;
   classScheduleId: string;
   classInstanceId: string;
-  /** Confirmed booking on a started, non-cancelled class with no attendance mark. */
+  /** Staff who manage all records, on a confirmed booking of a started, non-cancelled class with no attendance mark. */
   canCancelPast?: boolean;
 }) {
   const currentNotes = booking.attendance?.noShowReason || "";
@@ -321,7 +321,7 @@ export async function RosterDetailPage({ id, searchParams = {} }: { id: string; 
                         </div>
                         {attendanceOpen ? (
                           <div className="sm:pl-11">
-                            <AttendanceControls booking={booking} classScheduleId={session.classSchedule?.id} classInstanceId={session.id} canCancelPast={(booking.status ?? "confirmed") === "confirmed" && !booking.attendance} />
+                            <AttendanceControls booking={booking} classScheduleId={session.classSchedule?.id} classInstanceId={session.id} canCancelPast={Boolean(user.role?.canManageAllRecords) && (booking.status ?? "confirmed") === "confirmed" && !booking.attendance} />
                           </div>
                         ) : null}
                       </li>

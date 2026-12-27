@@ -199,17 +199,18 @@ test("a double click sends once", async () => {
 
 test("every roster command on the screen answers in place, and unauthorized staff still get no page", async () => {
   const seen: string[] = [];
+  const cancels: string[] = [];
   const at = new Date(Date.now() - 600_000).toISOString();
   const row = (id: string, more = {}) => ({ id, status: "confirmed", bookedAt: at, member: { id, name: id }, ...more });
-  const draw = async (allowed: boolean, session = {}) => {
-    seen.length = 0;
+  const draw = async (allowed: boolean, session = {}, isInstructor = false) => {
+    seen.length = cancels.length = 0;
     const names = Object.fromEntries(["markRosterAttendance", "undoRosterAttendance", "promoteWaitlistBooking"].map((name) => [name, name]));
     const { RosterDetailPage } = loader({
       "next/link": { __esModule: true, default: ({ href, children }: any) => React.createElement("a", { href }, children) },
       "next/navigation": { notFound: assert.fail, redirect: assert.fail },
-      "@/features/platform/lib/current-user": { requireDashboardRole: async (allow: (role: any) => boolean) => { const role = { canManageAllRecords: allowed }; if (!allow(role)) throw new Error("no-access"); return { role }; } },
+      "@/features/platform/lib/current-user": { requireDashboardRole: async (allow: (role: any) => boolean) => { const role = { canManageAllRecords: allowed, isInstructor }; if (!allow(role)) throw new Error("no-access"); return { role }; } },
       "@/features/dashboard/components/PageContainer": { PageContainer: ({ header, children }: any) => React.createElement("main", null, header, children) },
-      "../components/CancelPastBookingDialog": { CancelPastBookingDialog: () => null },
+      "../components/CancelPastBookingDialog": { CancelPastBookingDialog: ({ bookingId }: any) => { cancels.push(bookingId); return null; } },
       "../components/RefreshAtStart": { RefreshAtStart: () => null },
       "../components/RosterActionForm": { RosterActionForm: ({ action, version, children }: any) => { seen.push(`${action}@${version}`); return React.createElement("section", null, children); } },
       "../actions/rosters": { ...names, getRosterDetail: async () => ({ id: "s1", date: at, maxCapacity: 5, classSchedule: { id: "c1", name: "Yoga" }, counts: { confirmed: 2, waitlist: 1, other: 0 }, bookingPages: { confirmed: { total: 2, skip: 0, pageSize: 50, rows: [row("Ada"), row("Bo", { attendance: { attended: true, markedAt: at } })] }, waitlist: { total: 1, skip: 0, pageSize: 50, rows: [row("Wes", { status: "waitlist" })] } }, ...session }) },
@@ -218,6 +219,13 @@ test("every roster command on the screen answers in place, and unauthorized staf
   };
   assert.doesNotMatch(await draw(true), /<form/);
   assert.deepEqual(seen, [...Array(3).fill("markRosterAttendance@"), ...Array(3).fill(`markRosterAttendance@${at}`), `undoRosterAttendance@${at}`, "promoteWaitlistBooking@2/1"]);
+  assert.deepEqual(cancels, ["Ada"], "only the unmarked booking can be cancelled");
+  const controls = [...seen];
+  // The server lets a coach mark attendance but refuses a coach's past-booking cancel, so it is not offered.
+  await draw(false, {}, true);
+  assert.deepEqual([seen, cancels], [controls, []]);
+  await draw(true, {}, true);
+  assert.deepEqual(cancels, ["Ada"], "an owner who also coaches keeps it");
   await draw(true, { isCancelled: true });
   assert.deepEqual(seen, ["promoteWaitlistBooking@2/1"]);
   await assert.rejects(draw(false), /no-access/);
