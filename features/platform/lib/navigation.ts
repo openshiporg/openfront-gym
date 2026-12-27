@@ -151,30 +151,15 @@ export const platformNavGroups: PlatformNavGroup[] = [
  */
 export function getPlatformNavItemsWithBasePath(basePath: string, user?: any) {
   if (!user) return platformNavItems.map(item => ({ ...item, href: `${basePath}${item.href}` }));
-  const isInstructor = user?.role?.isInstructor;
-  const canManageAll = user?.role?.canManageAllRecords;
-  const canCheckIn = canManageAll || user?.role?.canManageCheckIns || user?.role?.canManageFacilities;
-  const canViewReports = user?.role?.canViewReports;
-  // The sidebar's own rule for these two pages, so Home never hides a page the role can already open.
-  const canOpenRetail = canOpenPlatformPage('retail', user?.role ?? {});
-  const canOpenRosters = canOpenPlatformPage('rosters', user?.role ?? {});
+  const role = user.role ?? {};
 
   return platformNavItems
     .filter(item => {
-      if (item.title === 'Retail' && !canOpenRetail) return false;
-      if (item.title === 'Contact imports' && !canManageAll && !user?.role?.canManagePeople) return false;
-      if (item.title === 'Operations follow-up' && !canManageAll) return false;
-      if (item.title === 'Messages' && !canManageAll && !user?.role?.canManageCommunications) return false;
-      if (item.title === 'Check-in' && !canCheckIn) return false;
-      // Filter logic
-      if (isInstructor && !canManageAll) {
-        // Instructors see scheduling and rosters, plus check-in and retail only when explicitly authorized.
-        return item.title === 'Scheduling' || (item.title === 'Rosters' && canOpenRosters) || (item.title === 'Check-in' && Boolean(canCheckIn)) || (item.title === 'Retail' && canOpenRetail);
-      }
-      if (item.title === 'Reports' && !canViewReports && !canManageAll) {
-        return false;
-      }
-      return true;
+      // These two pages' guards differ from the sidebar's rule: imports has no full-access exception, and Messages is a record list.
+      if (item.title === 'Contact imports') return Boolean(role.canManagePeople);
+      if (item.title === 'Messages') return Boolean(role.canManageAllRecords || role.canManageCommunications);
+      // Every other page follows the sidebar's own rule, so Home never hides a page the role can already open.
+      return canOpenPlatformPage(item.href.split('/').pop() ?? '', role);
     })
     .map(item => ({
       ...item,

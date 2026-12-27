@@ -1,4 +1,4 @@
-// Home "Go to" shortcuts for Retail and Rosters follow the guards those pages already enforce.
+// Home "Go to" shortcuts follow the guards those pages already enforce.
 // The real Home page, navigation, sidebar rules and page guards. The signed-in user and GraphQL are in memory. No database or network.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -66,7 +66,7 @@ test("a retail-only role can reach Retail from Home", async () => {
 
 test("a coach can reach Rosters from Home, even when today's classes cannot be loaded", async () => {
   const { html, shortcuts } = await home({ canAccessDashboard: true, isInstructor: true });
-  assert.deepEqual(shortcuts, ["scheduling", "rosters"]);
+  assert.deepEqual(shortcuts, ["scheduling", "rosters", "training"]);
   assert.match(html, /classes could not be loaded/);
 });
 
@@ -82,13 +82,23 @@ test("for every mix of capabilities, both shortcuts appear exactly when the page
   }
 });
 
-test("a coach with desk capabilities gains only the pages that are theirs", async () => {
-  assert.deepEqual((await home({ isInstructor: true, canManageCheckIns: true, canManageRetail: true, canManagePeople: true, canViewReports: true })).shortcuts, ["scheduling", "check-in", "rosters", "retail"]);
+test("a coach with other capabilities also gets the pages those open, and no others", async () => {
+  const coach = async (...held: string[]) => (await home({ isInstructor: true, ...Object.fromEntries(held.map((name) => [name, true])) })).shortcuts;
+  assert.deepEqual(await coach("canManagePeople"), ["scheduling", "members", "rosters", "imports", "training"]);
+  assert.deepEqual(await coach("canViewReports"), ["scheduling", "reports", "rosters", "training"]);
+  assert.deepEqual(await coach("canManageSettings"), ["scheduling", "store-settings", "rosters", "training"]);
+  assert.deepEqual(await coach("canManageCommunications"), ["scheduling", "rosters", "contact-messages", "training"]);
+  assert.deepEqual(await coach("canManageCheckIns", "canManageRetail"), ["scheduling", "check-in", "rosters", "retail", "training"]);
+});
+
+test("Contact imports shows only to roles its page admits, which full access alone is not", async () => {
+  assert.ok(!(await home({ canManageAllRecords: true })).shortcuts.includes("imports"));
+  assert.ok((await home({ canManagePeople: true })).shortcuts.includes("imports"));
 });
 
 test("desk staff and owners keep the shortcuts they had", async () => {
   assert.deepEqual((await home({ canManageCheckIns: true })).shortcuts, ["check-in", "training"]);
-  assert.deepEqual((await home({ canManageAllRecords: true })).shortcuts, [
+  assert.deepEqual((await home({ canManageAllRecords: true, canManagePeople: true })).shortcuts, [
     "billing", "scheduling", "check-in", "store-settings", "reports", "locations", "members", "membership-plans", "instructors", "class-catalog", "rosters",
     "operations", "contact-messages", "retail", "imports", "training",
   ]);
