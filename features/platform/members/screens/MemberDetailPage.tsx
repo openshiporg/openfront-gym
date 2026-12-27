@@ -42,6 +42,9 @@ const membershipTone: Record<string, Tone> = { active: "positive", frozen: "info
 const bookingTone: Record<string, Tone> = { confirmed: "positive", waitlist: "warning", cancelled: "neutral", attended: "positive", "no-show": "danger" };
 const paymentTone: Record<string, Tone> = { succeeded: "positive", refunded: "neutral", failed: "danger", pending: "warning" };
 
+/** The member query sends at most this many upcoming bookings and does not say when there are more. */
+const UPCOMING_LIMIT = 10;
+
 function formatter(timeZone: string, options: Intl.DateTimeFormatOptions) {
   const format = new Intl.DateTimeFormat("en-US", { timeZone, ...options });
   return (value?: string | null) => {
@@ -105,7 +108,12 @@ export default async function MemberDetailPage({ id }: { id: string }) {
 
   const { member, membership, timeZone } = data;
   const day = formatter(timeZone, { month: "short", day: "numeric", year: "numeric" });
-  const dayTime = formatter(timeZone, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  // A date outside the current year carries its year, so last December's class does not read as this month's.
+  const thisYearTime = formatter(timeZone, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const otherYearTime = formatter(timeZone, { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  const yearOf = formatter(timeZone, { year: "numeric" });
+  const thisYear = yearOf(new Date().toISOString());
+  const dayTime = (value?: string | null) => (yearOf(value) === thisYear ? thisYearTime(value) : otherYearTime(value));
   const clock = formatter(timeZone, { hour: "numeric", minute: "2-digit" });
   // A date of birth is a calendar date, stored at midnight UTC; it is never shifted into the club's zone.
   const birthday = formatter("UTC", { month: "short", day: "numeric", year: "numeric" });
@@ -113,6 +121,8 @@ export default async function MemberDetailPage({ id }: { id: string }) {
   const admin = Boolean(role?.canManageAllRecords);
   const canCheckIn = admin || Boolean(role?.canManageCheckIns || role?.canManageFacilities);
   const name = member.name || "Unnamed member";
+  // A full list may be cut short, so its length is not the number of upcoming bookings.
+  const upcomingFull = data.upcomingBookings.length >= UPCOMING_LIMIT;
   const canBook = member.status === "active" && (admin || Boolean(role?.canManagePeople || role?.canManageCheckIns));
   const bookable = canBook
     ? await gymGraphql<{ classInstances: Array<{ id: string; date: string; classSchedule: { name: string | null } | null }> }>(
@@ -169,7 +179,7 @@ export default async function MemberDetailPage({ id }: { id: string }) {
           main={
             <>
               <Panel>
-                <PanelHeader icon={CalendarCheck} title="Upcoming bookings" count={data.upcomingBookings.length} description={`Times in ${timeZoneLabel(timeZone)}.`} />
+                <PanelHeader icon={CalendarCheck} title="Upcoming bookings" count={upcomingFull ? undefined : data.upcomingBookings.length} description={`${upcomingFull ? `The next ${data.upcomingBookings.length} are shown; there may be more. ` : ""}Times in ${timeZoneLabel(timeZone)}.`} />
                 <Rows empty="Nothing booked ahead.">{data.upcomingBookings.map(bookingRow)}</Rows>
               </Panel>
               {canBook ? (
@@ -187,8 +197,8 @@ export default async function MemberDetailPage({ id }: { id: string }) {
                 </Panel>
               ) : null}
               <Panel>
-                <PanelHeader icon={CalendarCheck} title="Earlier bookings" description={`${data.bookingCount} ${data.bookingCount === 1 ? "booking" : "bookings"} in all; the latest are shown.`} />
-                <Rows empty="No earlier bookings.">{data.pastBookings.map(bookingRow)}</Rows>
+                <PanelHeader icon={CalendarCheck} title="Past and cancelled bookings" description={`Up to 5, most recently booked first. ${data.bookingCount} ${data.bookingCount === 1 ? "booking" : "bookings"} in all, including upcoming.`} />
+                <Rows empty="No past or cancelled bookings.">{data.pastBookings.map(bookingRow)}</Rows>
               </Panel>
               <Panel>
                 <PanelHeader icon={DoorOpen} title="Visits" description={`${data.visitCount} ${data.visitCount === 1 ? "visit" : "visits"} in all; the latest are shown.`} />
