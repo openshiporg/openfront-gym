@@ -103,6 +103,7 @@ function mounted(answers: Array<() => any>, start = "v1", { hold = false } = {})
   const show = () => { waiting.splice(0).forEach((apply) => apply()); pending = false; };
   const { RosterActionForm } = loader({
     react: { ...React,
+      useLayoutEffect: () => {}, // static render; focus is checked separately in the mounted DOM
       useRef: (value: any) => cells[at] ? cells[at++] : (cells[at++] = { current: value }),
       useState: (value: any) => { const i = at++; if (!(i in cells)) cells[i] = value; return [cells[i], (next: any) => { const apply = () => { cells[i] = next; }; if (later) waiting.push(apply); else apply(); }]; },
       useTransition: () => [pending, (run: () => any) => {
@@ -115,10 +116,16 @@ function mounted(answers: Array<() => any>, start = "v1", { hold = false } = {})
     "react-dom": { requestFormReset: () => { resets += 1; } },
   })(path.join(rosters, "components/RosterActionForm.tsx"));
   const action = async () => { sends += 1; return answers.shift()!(); };
-  const draw = () => { at = 0; const element = RosterActionForm({ action, version, children: React.createElement("button", null, "Save") }); element.props.ref.current = {}; return element; };
+  const draw = () => {
+    at = 0;
+    const element = RosterActionForm({ action, version, children: React.createElement("button", null, "Save") });
+    const form = element.type === "form" ? element : element.props.children[0];
+    form.props.ref.current = {};
+    return { element, form };
+  };
   return {
-    text: () => renderToStaticMarkup(draw()), sends: () => sends, resets: () => resets, become: (next: string) => { version = next; }, show, busy: () => pending,
-    send: async (times = 1) => { const element = draw(); for (let i = 0; i < times; i++) element.props.action(new FormData()); await new Promise((done) => setTimeout(done)); },
+    text: () => renderToStaticMarkup(draw().element), sends: () => sends, resets: () => resets, become: (next: string) => { version = next; }, show, busy: () => pending,
+    send: async (times = 1) => { const { form } = draw(); for (let i = 0; i < times; i++) form.props.action(new FormData()); await new Promise((done) => setTimeout(done)); },
   };
 }
 
@@ -158,13 +165,30 @@ test("while the refreshed roster is still loading, another click sends nothing; 
     const page = mounted([first, () => ({ status: "saved" })], "2/1", { hold: true });
     await page.send();
     assert.equal(page.busy(), true, "the answer is in, the roster is not");
+    assert.match(page.text(), /aria-busy="true".*<fieldset disabled=""[^>]*>.*Save.*<\/form>.*role="status"[^>]*>Saving/);
     await page.send(2);
     assert.equal(page.sends(), 1);
     page.show();
+    assert.doesNotMatch(page.text(), /Saving|aria-busy="true"/);
+    if (sendsAfter === 2) assert.doesNotMatch(page.text(), /<fieldset disabled/);
+    else assert.match(page.text(), /<fieldset disabled.*<\/fieldset>.*Reload roster/);
     assert.match(page.text(), text);
     await page.send();
     assert.equal(page.sends(), sendsAfter);
   }
+});
+
+test("retry locks the controls and replaces the old refusal while waiting for the next answer", async () => {
+  const page = mounted([() => ({ status: "refused", message: REASON }), () => ({ status: "unknown" })], "v1", { hold: true });
+  await page.send();
+  page.show();
+  assert.match(page.text(), new RegExp(REASON));
+  await page.send();
+  assert.match(page.text(), /<fieldset disabled.*Saving/);
+  assert.doesNotMatch(page.text(), /role="alert"/);
+  page.show();
+  assert.match(page.text(), /may already be saved.*Reload roster/);
+  assert.equal(page.resets(), 0);
 });
 
 test("a double click sends once", async () => {
